@@ -8,13 +8,13 @@
 | **Story** | Your complete game folder, Scarlett executable, compatible Ethanol Engine and Mac runtime | Open launcher |
 | **Online** | Story requirements plus the optional VI:MP download and a separate Online profile | Open Online |
 
-The [review ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.1) includes the viewer’s Python runtime. You can try Files offline. **The game and Ethanol Engine are separate requirements for play.** If you have neither a compatible engine folder nor a previous portable app with one inside, you can still use Files with your own archives.
+The [Mac ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.1) includes the viewer’s Python runtime. You can try Files offline. **The game and Ethanol Engine are separate requirements for play.** If you have neither a compatible engine folder nor a previous portable app with one inside, you can still use Files with your own archives.
 
 ## Install the client
 
 1. Download **Ethanol-Mac.zip** from the release. GitHub’s “Source code” archives are for developers. To check the download, save **SHA256SUMS.txt** beside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that directory. Look for `Ethanol-Mac.zip: OK`.
 2. Expand the ZIP with Finder. Place **Ethanol.app** in a new folder. Keep older copies, especially if you plan to import their engine. Quit any other running Ethanol client before changing shared setup files.
-3. Open the app. This private preview is ad hoc signed and has no Apple notarization. If macOS blocks it, check the [review notes](review.md) and [Apple’s guidance](https://support.apple.com/en-us/102445). Leave system protections enabled. You can also [build from source](../README.md#build-from-source).
+3. Open the app. This preview is ad hoc signed and has no Apple notarization. If macOS blocks it, check the [privacy and compatibility notes](review.md) and [Apple’s guidance](https://support.apple.com/en-us/102445). Leave system protections enabled. You can also [build from source](../README.md#build-from-source).
 4. Choose **Story**, **Online** or **Files**. Ethanol skips completed steps. Click any step above the central panel to review it or change a selection. **Finish later** returns to the launcher. **File → Setup** (⌘,) reopens it.
 
 <img src="images/setup.png" width="600" alt="The first Story step accepts a dropped folder or a selection in Finder">

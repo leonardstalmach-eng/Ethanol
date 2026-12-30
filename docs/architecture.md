@@ -1,6 +1,6 @@
 # Ethanol 2.4.1 architecture
 
-Ethanol is a native Mac client for browsing a local folder and launching a separately supplied engine. **The private release contains the client and CPython 3.12. It includes no game files, engine, Wine installation, Apple toolkit or multiplayer clients.** Files can run independently. Story and Online execute code outside this repository under the current macOS account.
+Ethanol is a native Mac client for browsing a local folder and launching a separately supplied engine. **The Mac release contains the client and CPython 3.12. It includes no game files, engine, Wine installation, Apple toolkit or multiplayer clients.** Files can run independently. Story and Online execute code outside this repository under the current macOS account.
 
 For the user-facing workflow see [Setup](setup.md). For interpreting frame rates see [Performance](performance.md).
 
@@ -95,7 +95,7 @@ Start with the failed step, app build, macOS version and selected mode. If neede
 
 ## Reproducing checks without game files
 
-Use a logged-in Apple silicon Mac with the Command Line Tools and Python 3.12–3.14. Run from the repository root. The private release bundles its own interpreter. A default source build looks for a versioned Python installation from python.org or Homebrew. The optional `ETHANOL_BUNDLE_PYTHON=1` build uses [bundle-python.sh](../bundle-python.sh) and can download a [pinned interpreter archive](python-runtime.md). The test script prefers the bundled interpreter and uses host Python for a default source build.
+Use a logged-in Apple silicon Mac with the Command Line Tools and Python 3.12–3.14. Run from the repository root. The Mac release bundles its own interpreter. A default source build looks for a versioned Python installation from python.org or Homebrew. The optional `ETHANOL_BUNDLE_PYTHON=1` build uses [bundle-python.sh](../bundle-python.sh) and can download a [pinned interpreter archive](python-runtime.md). The test script prefers the bundled interpreter and uses host Python for a default source build.
 
 ```bash
 PYTHONPATH="$PWD/viewer" python3 -B -m unittest discover -s tests

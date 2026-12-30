@@ -2,7 +2,7 @@
 
 Launch GTA VI with a compatible local engine, inspect your files and browse VI:MP servers from one Apple silicon app.
 
-**[Download the Mac review build](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.1)** · [Setup guide](docs/setup.md) · [M5 performance](docs/performance.md) · [Technical guide](docs/architecture.md) · [Review notes](docs/review.md)
+**[Download 2.4.1 for Mac](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.1)** · [Setup guide](docs/setup.md) · [M5 performance](docs/performance.md) · [Technical guide](docs/architecture.md) · [Privacy and limitations](docs/review.md)
 
 <img src="docs/images/launcher.png" width="840" alt="Ethanol in dark mode with the Normal preset, 720p output, MetalFX at 67 percent and frame generation off">
 

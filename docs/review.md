@@ -1,6 +1,6 @@
 # Before you run Ethanol
 
-Ethanol 2.4.1 is a **private, experimental Mac client** for review. It is an independent community project. The project claims no affiliation with or endorsement from Rockstar Games, Take-Two, Apple, Microsoft or the engine and multiplayer projects. Their names identify products and compatibility targets. Each component retains its own terms.
+Ethanol 2.4.1 is an **experimental Mac client**. It is an independent community project. The project claims no affiliation with or endorsement from Rockstar Games, Take-Two, Apple, Microsoft or the engine and multiplayer projects. Their names identify products and compatibility targets. Each component retains its own terms.
 
 ## Scope and trust
 

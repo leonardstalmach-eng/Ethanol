@@ -2,7 +2,7 @@
 
 **Start with Window mode and keep the game in front.** On one M5 MacBook Pro, Online averaged **28.25 FPS on foot** near spawn and **21.8 FPS while driving** in a separate, much shorter test. Neither test established a steady 30 FPS.
 
-These tests ran on 22 and 30 December 2026 on a MacBook Pro with a 10-core M5 GPU and 32 GB of unified memory. They used earlier local engine and client builds. The review ZIP has not been benchmarked in game. **FPS here counts frames rendered by the game.** Generated frames are excluded.
+These tests ran on 22 and 30 December 2026 on a MacBook Pro with a 10-core M5 GPU and 32 GB of unified memory. They used earlier local engine and client builds. The 2.4.1 ZIP has not been benchmarked in game. **FPS here counts frames rendered by the game.** Generated frames are excluded.
 
 ## Choosing a Story preset
 
