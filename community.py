@@ -15,7 +15,7 @@ import sys
 import time
 
 SUPPORT = Path.home() / "Library/Application Support"
-HOME = SUPPORT / "Ethanol/VI-MP"
+HOME = SUPPORT / "Ethanol Integrated/VI-MP"
 STABLE = "0.4.0"
 BETA = "0.4.1-beta.2"
 # Both supported clients use the same Mac menu bridge. Keep the existing

@@ -266,7 +266,7 @@ struct PresetList: View {
                 Spacer()
                 ForEach(["Standing", "Sprinting", "You"], id: \.self) { Caption(text: $0).frame(width: Self.column, alignment: .trailing) }
             }.padding(.leading, 12).padding(.trailing, 32).frame(height: 36)
-                .help("Real frames per second. Standing and sprinting were measured on this Mac in the city (\(store.measured)). You is your own last run with these settings.")
+                .help("Standing and sprinting show rendered FPS from the M5 test Mac (\(store.measured)). “You” shows your last run with these settings.")
             if count > Self.most {
                 let height = (CGFloat(Self.most) - 0.5) * PresetRow.height  // half a row at the edge shows that there is more
                 if store.live {

@@ -1,19 +1,20 @@
 # Python for the Apple silicon build
 
-The default `./build.sh` uses an external Python installation and downloads nothing. For a Mac ZIP whose file viewer works offline on first launch, build from the repository root into a fresh output directory.
+The integrated preview bundles a verified interpreter for the offline viewer. See the [complete build procedure](build.md) for engine inputs. Start from the root of a clean source checkout.
 
 ```bash
-ETHANOL_BUNDLE_PYTHON=1 ./build.sh build/standalone
-./check.sh build/standalone/Ethanol.app
+./build.sh build/standalone
+./check.sh "build/standalone/Ethanol Integrated.app"
 ```
 
 The build host needs Xcode Command Line Tools and either Python 3.14 with `compression.zstd` or Python 3.9+ with `zstd` on PATH. Set `PYTHON` to an interpreter path if needed. The test runner supports 3.12–3.14. These build tools are unnecessary on the recipient’s Mac.
 
-The optional step downloads a single archive from the [Astral python-build-standalone 20260901 release](https://github.com/astral-sh/python-build-standalone/releases/tag/20260901). To package offline, supply a local copy of the exact archive below. Both paths verify its length and SHA-256 before extraction.
+The Python packaging step downloads a single archive from the [Astral python-build-standalone 20260901 release](https://github.com/astral-sh/python-build-standalone/releases/tag/20260901). To package offline, supply a local copy of the exact archive below. Both paths verify its length and SHA-256 before extraction.
 
 ```bash
+export ETHANOL_MAC_ZIP="$HOME/Downloads/Ethanol-Mac.zip"
 export ETHANOL_PYTHON_ARCHIVE="$HOME/Downloads/cpython-3.12.14+20260901-aarch64-apple-darwin-pgo+lto-full.tar.zst"
-ETHANOL_BUNDLE_PYTHON=1 ./build.sh build/offline
+./build.sh build/offline
 ```
 
 ## Provenance and notices

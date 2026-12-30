@@ -58,7 +58,7 @@ import SwiftUI
             if name == "safe" { c.safe = true }
             if name.hasPrefix("presets") {
                 var mine = c.picks; mine.size = "1920x1080"; mine.frameGen = true
-                let own = (1...(name == "presets-many" ? 5 : 1)).map { i in Preset(id: "own-\(i)", name: i == 1 ? "LEO" : "MINE \(i)", picks: Picks(size: mine.size, upscaler: "fsr", scale: "0.50", frameGen: i % 2 == 0, people: "\(i == 1 ? 10 : 40)%", traffic: "25%")) }
+                let own = (1...(name == "presets-many" ? 5 : 1)).map { i in Preset(id: "own-\(i)", name: i == 1 ? "CITY" : "MINE \(i)", picks: Picks(size: mine.size, upscaler: "fsr", scale: "0.50", frameGen: i % 2 == 0, people: "\(i == 1 ? 10 : 40)%", traffic: "25%")) }
                 s.pretend(own: own, runs: [c.key: .init(fps: 28.9, minutes: 12), own[0].picks.key: .init(fps: 27.4, minutes: 31), mine.key: .init(fps: 21.2, minutes: 8)], custom: mine)
                 if name == "presets-custom" { c.set(mine); panel.typing = true; panel.name = "NIGHT" }
                 if name == "presets-safe" { c.set(mine); c.safe = true }

@@ -5,7 +5,11 @@ from pathlib import Path
 import sys
 
 
+# The integrated release includes only these engine files.
+ENGINE_FILES = Path(__file__).with_name("engine-inventory.txt").read_text().splitlines()
 CLIENT = {
+    *("Contents/Resources/Engine/" + name for name in ENGINE_FILES),
+    "Contents/Resources/faster.py", "Contents/Resources/install_faster.py",
     "Contents/Info.plist", "Contents/_CodeSignature/CodeResources", "Contents/MacOS/Ethanol",
     *("Contents/Resources/" + name for name in (
         "AppIcon.icns", "LICENSE", "THIRD_PARTY.md", "presets.json", "lists.json",

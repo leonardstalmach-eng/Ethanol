@@ -23,7 +23,7 @@ final class OnlinePresentation {
     static func matches(_ log: URL, session: String) -> Bool {
         let path = log.standardizedFileURL
         return UUID(uuidString: session) != nil &&
-            path.deletingLastPathComponent().path.hasSuffix("/Ethanol/VI-MP/Sessions/\(session)/logs") &&
+            ["VI-MP", "FasterMP"].contains(where: { path.deletingLastPathComponent().path.hasSuffix("/Ethanol Integrated/\($0)/Sessions/\(session)/logs") }) &&
             path.lastPathComponent.hasPrefix("vodka_") && path.pathExtension == "log"
     }
 

@@ -2,7 +2,7 @@
 # Run from a logged-in macOS desktop. No game, account or remote server needed.
 set -euo pipefail
 cd "$(dirname "$0")"
-app="${1:-build/Ethanol.app}"
+app="${1:-build/Ethanol Integrated.app}"
 bin="$app/Contents/MacOS/Ethanol"
 codesign --verify --deep --strict "$app"
 test -x "$bin"

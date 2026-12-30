@@ -16,19 +16,19 @@ struct SetupView: View {
         }
     }
     private var title: String {
-        if model.active { return model.step == .engine ? "Importing engine" : "Setting up \(model.step.rawValue.lowercased())" }
+        if model.active { return "Setting up \(model.step.rawValue.lowercased())" }
         switch model.step {
         case .python: return "Install Python"
         case .folder:
             if model.state.folder && !done { return "Some archives are missing" }
             return done ? "Game folder connected" : "Connect your game folder"
         case .exe: return done ? "Scarlett found" : "Locate the executable"
-        case .engine: return done ? "Engine connected" : model.suggestion != nil ? "Use your existing engine" : "Connect an engine"
+        case .engine: return done ? "Built-in engine ready" : "Engine needs repair"
         case .runtime:
             if model.state.runtime { return done ? "Runtime installed" : "Online profile missing" }
             if model.dmg != nil { return "Install the Mac runtime" }
             return "Get the Mac runtime"
-        case .clients: return done ? "Online installed" : "Add Online"
+        case .clients: return done ? "VI:MP installed" : "Add VI:MP"
         case .finish:
             switch model.mode {
             case .story: return "Ready for Story"
@@ -52,24 +52,23 @@ struct SetupView: View {
             if !done && model.state.folder { return "Missing " + model.missing.joined(separator: ", ") + ". You can still browse files." }
             if done { return model.folder?.lastPathComponent ?? "" }
             return model.mode == .files ? "Drop the folder containing your .rpf files here. No engine needed." :
-                "Drop your GTA VI folder here. Ethanol will look for Scarlett inside."
+                "Drop your GTA VI folder here. If Scarlett is stored separately, drop both together."
         case .exe: return done ? model.game?.lastPathComponent ?? "" : "Drop game_scarlett_master.exe here or select it in Finder."
         case .engine:
-            if done { return model.engine?.lastPathComponent ?? "" }
-            if let suggestion = model.suggestion { return "Found \(suggestion.lastPathComponent) in your Ethanol library. Review it before connecting." }
-            return "Drop your trusted Engine folder or an earlier portable Ethanol app here. This download contains the client only."
+            return done ? "Story and Online use the engine included with Ethanol." :
+                "The built-in engine is missing or damaged. Reinstall Ethanol from a fresh copy. You can still browse files."
         case .runtime:
             if model.state.runtime {
                 return done ? "Wine 11 and D3DMetal 3.0 are installed on this Mac." :
                     "The Online profile is missing. Restore your Online profile from a backup. Your Story profile is unchanged."
             }
-            if let image = model.dmg { return image.lastPathComponent + "  ·  Allow 3 GB" }
-            return "Save Apple’s Game Porting Toolkit 3.0 to Downloads, or drop its disk image here. Allow 3 GB for setup."
+            if let image = model.dmg { return image.lastPathComponent + "  ·  Rosetta 2 required  ·  Allow 3 GB" }
+            return "Save Apple’s Game Porting Toolkit 3.0 to Downloads or drop its disk image here. Setup needs Rosetta 2 and 3 GB free."
         case .clients: return "VI:MP Stable and Beta with the Mac menu helper. About 32 MB from VI:MP. Story mods stay off in Online."
         case .finish:
             switch model.mode {
             case .story: return "Choose your settings in the launcher. The game starts when you press Play."
-            case .online: return "Pick a community server. You’ll confirm your name before joining."
+            case .online: return "Pick a VI:MP server. You’ll confirm your name before joining."
             case .files: return "Browse \(model.folder?.lastPathComponent ?? "your folder") in read-only mode. Press ⌘1 to return."
             }
         }
@@ -185,20 +184,14 @@ struct SetupView: View {
         } else if done {
             HStack(spacing: 12) {
                 if model.step == .clients { action("Verify", primary: false) { model.installOnline() } }
-                else if model.step != .runtime { action("Change", primary: false) { model.choose(model.step) } }
+                else if model.step == .folder || model.step == .exe { action("Change", primary: false) { model.choose(model.step) } }
                 action("Continue") { model.advance() }
             }
         } else {
             switch model.step {
             case .folder: action("Choose folder") { model.choose(.folder) }
             case .exe: action("Choose Scarlett") { model.choose(.exe) }
-            case .engine:
-                HStack(spacing: 12) {
-                    if let suggested = model.suggestion {
-                        action("Choose engine", primary: false) { model.choose(.engine) }
-                        action("Use existing") { model.attach(suggested, as: .engine) }
-                    } else { action("Choose engine") { model.choose(.engine) } }
-                }
+            case .engine: action("Check again") { model.advance() }
             case .python:
                 action("Get Python") { NSWorkspace.shared.open(URL(string: "https://www.python.org/downloads/macos/")!) }
             case .runtime:

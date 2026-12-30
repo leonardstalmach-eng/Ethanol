@@ -62,7 +62,7 @@ private struct Directory: Decodable {
     }
 }
 
-private final class DirectoryRequest: NSObject, URLSessionTaskDelegate {
+final class DirectoryRequest: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
@@ -72,8 +72,13 @@ private final class DirectoryRequest: NSObject, URLSessionTaskDelegate {
     static let limit = 1_048_576
     static func fetch() async throws -> [CommunityServer] {
         let url = URL(string: "https://masterlist.vimp.app/servers")!
+        return try CommunityServers.parse(await data(from: url))
+    }
+
+    static func data(from url: URL) async throws -> Data {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
+        config.urlCredentialStorage = nil
         config.httpShouldSetCookies = false
         config.timeoutIntervalForRequest = 12
         config.timeoutIntervalForResource = 25
@@ -88,7 +93,7 @@ private final class DirectoryRequest: NSObject, URLSessionTaskDelegate {
             data.append(byte)
         }
         try Task.checkCancellation()
-        return try CommunityServers.parse(data)
+        return data
     }
 }
 
@@ -96,6 +101,9 @@ private final class DirectoryRequest: NSObject, URLSessionTaskDelegate {
 final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
     private var window: NSWindow?
     private var request: Task<Void, Never>?
+    fileprivate let fasterClient = FasterController()
+    @Published fileprivate private(set) var faster = false
+    @Published fileprivate private(set) var needsVISetup = false
     @Published fileprivate var rows: [CommunityServer] = []
     @Published fileprivate var selected: String?
     @Published fileprivate var choice: CommunityChoice = .auto
@@ -131,7 +139,7 @@ final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
-    nonisolated private static func clean(_ raw: String, limit: Int) -> String {
+    nonisolated static func clean(_ raw: String, limit: Int) -> String {
         var text = ""
         for scalar in raw.unicodeScalars.prefix(limit) {
             switch scalar.properties.generalCategory {
@@ -181,7 +189,10 @@ final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
-    func show(white: Bool) {
+    func show(white: Bool, faster: Bool = false) {
+        let picture = CommandLine.arguments.contains("--faster-picture")
+        let directoryTest = CommandLine.arguments.contains("--faster-directory-test")
+        selectClient(faster: faster || picture || directoryTest)
         if let window {
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
@@ -190,7 +201,7 @@ final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 640),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
-        w.title = "Ethanol · Community servers"
+        w.title = "Ethanol · Online"
         w.titleVisibility = .hidden
         w.titlebarAppearsTransparent = true
         w.isReleasedWhenClosed = false
@@ -207,13 +218,52 @@ final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
         window = w
         w.center()
         w.makeKeyAndOrderFront(nil)
-        refresh()
+        if directoryTest {
+            fasterClient.browse(test: host)
+        } else if picture {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { exit(2) }
+                host.cacheDisplay(in: host.bounds, to: rep)
+                guard let data = rep.representation(using: .png, properties: [:]) else { exit(2) }
+                do { try data.write(to: URL(fileURLWithPath: "faster.png")); exit(0) }
+                catch { exit(2) }
+            }
+        }
     }
 
-    func windowWillClose(_ notification: Notification) {
+    fileprivate func selectClient(faster: Bool) {
+        let changed = self.faster != faster
+        self.faster = faster
+        if faster {
+            cancelDirectory()
+            fasterClient.refresh()
+        } else {
+            fasterClient.dismissDirectory()
+            checkVISetup(reload: changed || window == nil)
+        }
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        if faster { fasterClient.refresh() }
+        else { checkVISetup(reload: false) }
+    }
+
+    private func checkVISetup(reload: Bool) {
+        let wasMissing = needsVISetup
+        needsVISetup = Portable.enabled && !CommandLine.arguments.contains("--directory-test") && !Portable.onlineReady
+        if needsVISetup { cancelDirectory() }
+        else if reload || wasMissing { refresh() }
+    }
+
+    private func cancelDirectory() {
         request?.cancel()
         request = nil
         loading = false
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        cancelDirectory()
+        fasterClient.dismissDirectory()
         window = nil
     }
 
@@ -227,7 +277,7 @@ final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     fileprivate func refresh() {
-        guard !loading else { return }
+        guard !loading, !faster, !needsVISetup else { return }
         loading = true
         error = nil
         notice = ""
@@ -298,21 +348,69 @@ private struct CommunityDirectory: View {
     @StateObject private var dots = Flag()
 
     var body: some View {
-        let list = model.visible
-        let active = list.filter(\.suggested)
-        let current = list.first { $0.id == model.selected }
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 HStack(spacing: 0) {
                     WindowDot(name: "Close", sign: "xmark", action: { NSApp.keyWindow?.close() }, group: dots)
                     WindowDot(name: "Minimize", sign: "minus", action: { NSApp.keyWindow?.miniaturize(nil) }, group: dots)
                 }.onHover { dots.on = $0 }
+                 .frame(width: 92, alignment: .leading)
                 DragArea()
-                Caption(text: "VI:MP   /   Community")
+                HStack(spacing: 2) {
+                    switchButton("VI:MP", faster: false)
+                    switchButton("FasterMP", faster: true)
+                }.padding(3).background(look.ink.opacity(0.09), in: Capsule())
+                 .accessibilityElement(children: .contain).accessibilityLabel("Multiplayer client")
                 DragArea()
-                TextButton(title: "Refresh", help: "Refresh the server list (⌘R)", action: model.refresh)
-                    .keyboardShortcut("r", modifiers: .command).disabled(model.loading)
-            }.frame(height: 44)
+                Group {
+                    if model.faster || model.needsVISetup {
+                        Caption(text: "Online")
+                    } else {
+                        TextButton(title: "Refresh", help: "Refresh the server list (⌘R)", action: model.refresh)
+                            .keyboardShortcut("r", modifiers: .command).disabled(model.loading)
+                    }
+                }.frame(width: 92, alignment: .trailing)
+            }.frame(height: 50)
+            if model.faster {
+                FasterPanel(model: model.fasterClient)
+            } else if model.needsVISetup {
+                VStack(spacing: 18) {
+                    DotText(text: "SERVERS", pitch: 5)
+                    Text("Finish VI:MP setup to browse servers and join from Ethanol.")
+                        .font(.system(size: 14)).multilineTextAlignment(.center)
+                    pill("Set up VI:MP", enabled: true) { (NSApp.delegate as? AppDelegate)?.openVISetup() }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(look.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
+                .padding(.top, 8)
+            } else {
+                directory
+            }
+        }
+        .padding(.horizontal, 24).padding(.bottom, 22)
+        .foregroundStyle(look.ink).background(look.paper).tint(look.ink)
+        .ignoresSafeArea()
+        .onReceive(NotificationCenter.default.publisher(for: CommunityResult.historyChanged)) { _ in
+            if !model.faster { model.route(model.rows) }
+        }
+    }
+
+    private func switchButton(_ title: String, faster: Bool) -> some View {
+        let selected = model.faster == faster
+        return Button { model.selectClient(faster: faster) } label: {
+            Text(title).font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(selected ? look.paper : look.ink)
+                .frame(width: 106, height: 29)
+                .background(selected ? look.ink : Color.clear, in: Capsule())
+                .contentShape(Capsule())
+        }.buttonStyle(Press()).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var directory: some View {
+        let list = model.visible
+        let active = list.filter(\.suggested)
+        let current = list.first { $0.id == model.selected }
+        return VStack(spacing: 0) {
             HStack(alignment: .bottom) {
                 DotText(text: "SERVERS", pitch: 5)
                 Spacer()
@@ -362,12 +460,6 @@ private struct CommunityDirectory: View {
                 if !active.isEmpty { Caption(text: "\(active.count) suggested with players and space") }
             }.padding(.vertical, 12)
             footer(current)
-        }
-        .padding(.horizontal, 24).padding(.bottom, 22)
-        .foregroundStyle(look.ink).background(look.paper).tint(look.ink)
-        .ignoresSafeArea()
-        .onReceive(NotificationCenter.default.publisher(for: CommunityResult.historyChanged)) { _ in
-            model.route(model.rows)
         }
     }
 

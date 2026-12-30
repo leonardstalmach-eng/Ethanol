@@ -9,7 +9,7 @@ import SwiftUI
 /// Its buttons work with the first click, also while the game is in front.
 final class Host<V: View>: NSHostingView<V> { override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true } }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     let game = Game(), choices = Choices(), matrix = Matrix()
     var window: NSWindow!
     private(set) lazy var over = MenuPanel(game: game, choices: choices)
@@ -21,13 +21,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard Portable.enabled, !game.busy || CommandLine.arguments.contains("--setup-picture") else { return }
         setup.show(white: choices.white)
     } }
-    @objc func openOnline() {
-        if Portable.enabled && !Portable.onlineReady && !CommandLine.arguments.contains("--directory-test") {
-            MainActor.assumeIsolated { setup.show(white: choices.white, forOnline: true) }
-            return
-        }
-        MainActor.assumeIsolated { servers.show(white: choices.white) }
-    }
+    @objc func openVISetup() { MainActor.assumeIsolated {
+        guard !game.busy else { return }
+        setup.show(white: choices.white, forOnline: true)
+    } }
+    @objc func openOnline() { MainActor.assumeIsolated {
+        servers.show(white: choices.white)
+    } }
+    @objc func openFaster() { MainActor.assumeIsolated {
+        servers.show(white: choices.white, faster: true)
+    } }
     private var files: StudioWindow?
     private var testCycles = 0
     private var testing: Bool { CommandLine.arguments.contains("--files-smoke-test") }
@@ -64,7 +67,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         matrix.visible = false
     }
 
+    @objc func suspendStory() { game.toggleSuspend() }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard item.action == #selector(suspendStory) else { return true }
+        item.title = game.suspended ? "Resume Story" : "Suspend Story"
+        return game.suspended || game.canSuspend
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        guard game.phase == .running, !game.communityRun else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let item = menu.addItem(withTitle: game.suspended ? "Resume Story" : "Suspend Story",
+                                action: #selector(suspendStory), keyEquivalent: "")
+        item.target = self
+        item.isEnabled = game.suspended || game.canSuspend
+        return menu
+    }
+
+
+    @objc func showGame() {
+        if game.suspended { game.toggleSuspend(); return }
+        guard game.busy, let pid = Game.gamePids().first else { return }
+        let gameApp = NSRunningApplication(processIdentifier: pid)
+        _ = gameApp?.unhide()
+        _ = gameApp?.activate(options: [])
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard game.busy else { return .terminateNow }
+        let dialog = NSAlert()
+        dialog.messageText = "Close the game and quit Ethanol?"
+        dialog.informativeText = "Any unsaved progress may be lost."
+        dialog.addButton(withTitle: "Keep playing")
+        dialog.addButton(withTitle: "Close and quit")
+        guard dialog.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+        guard game.busy else { return .terminateNow }
+        quitAfterGame = true
+        game.stop()
+        guard game.phase == .stopping else {
+            quitAfterGame = false
+            return .terminateCancel
+        }
+        return .terminateLater
+    }
+    private var quitAfterGame = false
+
     func applicationWillTerminate(_ notification: Notification) {
+        game.wakeStory(show: false)
         files?.shutdown()
     }
 
@@ -77,9 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if choices.key == key { choices.store.ran(key, fps: s.fps, minutes: s.minutes) }
         }
         // Closed during a game, the app stays only for the menu over it.
-        ends = game.$phase.sink { [weak self] _ in DispatchQueue.main.async { if let self, self.files == nil, !self.game.busy, !self.window.isVisible, !self.window.isMiniaturized, !self.setup.presented { NSApp.terminate(nil) } } }
+        ends = game.$phase.sink { [weak self] _ in DispatchQueue.main.async { if let self, self.quitAfterGame && !self.game.busy { NSApp.reply(toApplicationShouldTerminate: true); return }
+            if let self, self.files == nil, !self.game.busy, !self.window.isVisible, !self.window.isMiniaturized, !self.setup.presented { NSApp.terminate(nil) } } }
         window = NSWindow(contentRect: NSRect(origin: .zero, size: Main.size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.title = "Ethanol · GTA VI for Mac"
+        window.title = "Ethanol Integrated · 2.4.2 (preview)"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -95,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.setContentSize(Main.size)
         let welcome = Portable.enabled && (CommandLine.arguments.contains("--setup-picture") ||
              (!Portable.ready && !testing && !CommandLine.arguments.contains("--directory-test") &&
-              !CommandLine.arguments.contains("--files") && !CommandLine.arguments.contains("--online") &&
+              !CommandLine.arguments.contains("--faster-picture") && !CommandLine.arguments.contains("--faster-directory-test") && !CommandLine.arguments.contains("--faster") && !CommandLine.arguments.contains("--files") && !CommandLine.arguments.contains("--online") &&
               !UserDefaults.standard.bool(forKey: "dismissedWelcome")))
         if testing {
             window.ignoresMouseEvents = true
@@ -107,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if welcome { MainActor.assumeIsolated { setup.show(white: choices.white, resume: true) } }
         if CommandLine.arguments.contains("--online") || CommandLine.arguments.contains("--directory-test") { openOnline() }
+        if CommandLine.arguments.contains("--faster-picture") || CommandLine.arguments.contains("--faster-directory-test") || CommandLine.arguments.contains("--faster") { openFaster() }
         if testing || CommandLine.arguments.contains("--files") {
             openFiles()
         }
@@ -116,22 +169,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // but spend animation frames only when the launcher is in the foreground.
     func applicationDidResignActive(_ n: Notification) { matrix.visible = false }
     func windowDidChangeOcclusionState(_ n: Notification) { matrix.visible = NSApp.isActive && window.occlusionState.contains(.visible) }
-    func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { files == nil && !(game.busy && (over.linked || choices.showFPS)) }
+    func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { files == nil && !game.busy }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows v: Bool) -> Bool { if let files { files.reveal() } else if !v { window.makeKeyAndOrderFront(nil) }; return true }
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
 
     @objc private func showAbout() {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
-        let credits = NSMutableAttributedString(string: "Built on VODKA\n", attributes: [
+        let credits = NSMutableAttributedString(string: "Built on VODKA 0.9.0\n", attributes: [
             .font: NSFont.boldSystemFont(ofSize: 13), .foregroundColor: NSColor.labelColor,
             .paragraphStyle: paragraph
         ])
-        credits.append(NSAttributedString(string: "With thanks to the VODKA contributors\nskuza-oss/vodka · GPL-3.0", attributes: [
+        credits.append(NSAttributedString(string: "Thanks to skuza-oss and the VODKA contributors.\nskuza-oss/vodka · GPL-3.0", attributes: [
             .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: paragraph
         ]))
-        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: "2.4.2 (preview)", .credits: credits])
     }
 
     private func menu() {
@@ -142,8 +195,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             i.submenu = m; bar.addItem(i)
         }
         add("Ethanol", [("About Ethanol", #selector(showAbout), ""), ("Hide Ethanol", #selector(NSApplication.hide(_:)), "h"), ("Quit Ethanol", #selector(NSApplication.terminate(_:)), "q")])
-        add("File", [("Game Files", #selector(openFiles), "2"), ("Online", #selector(openOnline), "3")] + (Portable.enabled ? [("Setup…", #selector(openSetup), ",")] : []))
-        add("Window", [("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Close", #selector(NSWindow.performClose(_:)), "w")])
+        add("File", [("Game Files", #selector(openFiles), "2"), ("Online", #selector(openOnline), "3"), ("FasterMP…", #selector(openFaster), "5")] + (Portable.enabled ? [("Setup…", #selector(openSetup), ",")] : []))
+        add("Window", [("Show game", #selector(showGame), "1"), ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Close", #selector(NSWindow.performClose(_:)), "w")])
+        if let windowMenu = bar.items.last?.submenu {
+            let pause = NSMenuItem(title: "Suspend or Resume Story", action: #selector(suspendStory), keyEquivalent: "r")
+            pause.keyEquivalentModifierMask = [.command, .shift]
+            pause.target = self
+            windowMenu.insertItem(pause, at: 1)
+        }
         NSApp.mainMenu = bar
     }
 }

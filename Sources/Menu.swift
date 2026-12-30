@@ -595,7 +595,9 @@ final class MenuPanel {
         model.send = { [weak self] l in self?.link.send(l) }
         model.music = { [weak self] l in self?.music.heard(l) }
         model.opened = { [weak self] on in if on { self?.place() } }
-        bag = game.$phase.sink { [weak self] p in DispatchQueue.main.async { self?.follow() } }
+        bag = game.$phase.combineLatest(game.$suspended).sink { [weak self] _, _ in
+            DispatchQueue.main.async { self?.follow(); self?.update() }
+        }
         watches.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.update() })
         noteWatch = model.$note.sink { [weak self] _ in DispatchQueue.main.async { self?.update() } }
     }
@@ -604,6 +606,7 @@ final class MenuPanel {
 
     /// Looks for the plugin while a game runs.
     private func follow() {
+        if game.suspended { panel.orderOut(nil); timer?.invalidate(); timer = nil; return }
         if game.busy, !game.communityRun, game.phase != .stopping {
             guard timer == nil else { return }
             let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.link.tryConnect() }
@@ -642,7 +645,7 @@ final class MenuPanel {
 
     private func update() {
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        let want = link.up && model.showing && (gamePid == nil || front == gamePid || front == getpid())
+        let want = !game.suspended && link.up && model.showing && (gamePid == nil || front == gamePid || front == getpid())
         if want {
             if !panel.isVisible { if !model.open { place() }; panel.orderFrontRegardless() }
         } else if panel.isVisible { panel.orderOut(nil) }

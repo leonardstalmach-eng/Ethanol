@@ -318,18 +318,25 @@ struct Main: View {
             if !game.busy { choices.reload() }  // the densities can be changed in the game too
         }
         .onChange(of: game.shaderStatus != nil) { _, _ in show(true) }
+        .onChange(of: game.suspended) { _, _ in show(true) }
+        .onChange(of: game.fps == nil) { _, _ in show(true) }
         .onChange(of: game.history) { _, _ in show(true) }
     }
 
     func show(_ animated: Bool) { matrix.set(scene, animated: animated) }
 
+    private var storyRunning: Bool { game.phase == .running && !game.communityRun }
+    private var storyPaused: Bool { storyRunning && game.suspended }
+
     private var scene: Scene {
+        if storyPaused { return .word("PAUSED", energy: 0.1) }
         if game.shaderStatus != nil { return .word("SHADERS", energy: 0.45) }
         switch game.phase {
         case .ready: return .word("ETHANOL", energy: 0.35)
         case .starting: return .word("STARTING", energy: 1)
         case .stopping: return .word("CLOSING", energy: 0.1)
         case .failed: return .word("STOPPED", energy: 0)
+        case .running where game.fps == nil && storyRunning: return .word("RESUMING", energy: 0.45)
         case .running: return .speed(game.fps ?? 0, game.history)
         }
     }
@@ -350,7 +357,7 @@ struct Main: View {
             TextButton(title: choices.showFPS ? "FPS On" : "FPS Off", help: "Toggle the in-game Ethanol frame counter (⌘4)") {
                 choices.showFPS.toggle()
             }.keyboardShortcut("4", modifiers: .command)
-            TextButton(title: "Online", help: "Find a public VI:MP server (⌘3)") {
+            TextButton(title: "Online", help: "Choose VI:MP or FasterMP (⌘3)") {
                 (NSApp.delegate as? AppDelegate)?.openOnline()
             }
             TextButton(title: "Game files", help: Portable.enabled ? "Browse game files (⌘2)" : "Browse archives, play source media and inspect game code (⌘2)") {
@@ -369,23 +376,36 @@ struct Main: View {
 
     private var captions: some View {
         HStack(spacing: 24) {
-            Caption(text: left, strength: 1)
-            if let m = middle { Caption(text: m) }
-            Spacer()
-            Caption(text: "Mac \(heat)")
+            if storyRunning, let notice = game.resumeNotice, !notice.isEmpty {
+                Caption(text: storyPaused ? "Story · Held in memory" : "Quick Resume", strength: 1)
+                    .fixedSize()
+                Text(verbatim: notice)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(look.ink.opacity(0.82))
+                    .lineLimit(2).minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity, alignment: .leading).help(notice)
+            } else {
+                Caption(text: left, strength: 1)
+                if let m = middle { Caption(text: m) }
+                Spacer()
+                Caption(text: "Mac \(heat)")
+            }
         }
     }
     private var left: String {
+        if storyPaused { return "Story · Held in memory" }
         if let shaders = game.shaderStatus { return shaders.heading }
         switch game.phase {
         case .ready: return game.needsSetup ? "GTA VI  ·  Setup required" : "GTA VI  ·  Ready"
-        case .starting: return "Starting"
+        case .starting: return game.fasterRun ? "Starting FasterMP" : "Starting"
         case .stopping: return "Closing"
-        case .running: return "Frames per second"
+        case .running where game.fps == nil && storyRunning: return "Story · Waiting for a fresh frame reading"
+        case .running: return game.fasterRun ? game.fasterStatus : "Frames per second"
         case .failed(let why): return why
         }
     }
     private var middle: String? {
+        if storyPaused { return "Resume to keep playing · Save in game before quitting" }
         if let shaders = game.shaderStatus {
             return (shaders.count.map { "\($0) in queue  ·  " } ?? "") + shaders.time(game.clock)
         }
@@ -448,22 +468,44 @@ struct Main: View {
             .modifier(Locked(on: !choices.settingsFound))
     }
 
+    private var quickResume: some View {
+        let enabled = storyPaused || game.canSuspend
+        let title = storyPaused ? "Resume" : "Suspend"
+        let hint = storyPaused ? "Resume Story from memory." : "Pause Story and hide the game window. Your session stays in memory."
+        return Button(action: game.toggleSuspend) {
+            HStack(spacing: 16) {
+                Image(systemName: storyPaused ? "play.fill" : "pause.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                DotText(text: title.uppercased())
+                Text("⌘⇧R").font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .padding(.horizontal, 9).frame(height: 25)
+                    .background(look.paper.opacity(0.13), in: Capsule())
+            }
+            .foregroundStyle(look.paper)
+            .frame(maxWidth: .infinity).frame(height: 64)
+            .background(look.ink, in: Capsule()).contentShape(Capsule())
+        }
+        .buttonStyle(Press())
+        .accessibilityLabel("\(title) Story")
+        .accessibilityHint(hint)
+        .help(enabled ? "\(hint) Use ⌘⇧R when Ethanol is in front." : "Quick Resume is unavailable for this session.")
+        .disabled(!enabled).opacity(enabled ? 1 : 0.35)
+    }
+
     @ViewBuilder private var bottom: some View {
         switch game.phase {
         case .ready: PlayButton(title: game.needsSetup ? "SETUP" : "PLAY", keys: !panel.open, action: play)
         case .failed:
-            if game.layerMissing && !Portable.enabled { PlayButton(title: "CHOOSE FOLDER", keys: !panel.open, action: chooseLayer) } else { PlayButton(title: "TRY AGAIN", keys: !panel.open, action: play) }
+            PlayButton(title: game.needsSetup ? "SETUP" : "TRY AGAIN", keys: !panel.open, action: play)
+        case .running where !game.communityRun:
+            HStack(spacing: 12) {
+                quickResume
+                HoldButton(title: "HOLD TO QUIT", done: game.stop)
+            }
         case .starting, .running: HoldButton(title: "HOLD TO QUIT", done: game.stop)
         case .stopping: HoldButton(title: "CLOSING", done: {}).opacity(0.35).allowsHitTesting(false)
         }
     }
 
     private func play() { panel.open = false; game.start(choices.options, key: choices.key) }
-
-    private func chooseLayer() {
-        let p = NSOpenPanel()
-        p.canChooseDirectories = true; p.canChooseFiles = false; p.message = "Choose the Ethanol engine folder"
-        guard p.runModal() == .OK, let u = p.url else { return }
-        if Places.isLayer(u) { UserDefaults.standard.set(u.path, forKey: "layer"); play() } else { NSSound.beep() }
-    }
 }

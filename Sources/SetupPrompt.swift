@@ -7,11 +7,11 @@ enum SetupPrompt {
     private static let limits = """
     Keep my files local and intact. Leave sign-in, licenses and approvals to me. Never launch the game or join a server. Report any blocked step without private details.
     """
+    private static let repair = "The built-in engine is missing or damaged. Stop setup and show me “Reinstall Ethanol from a fresh copy.” Keep my game files and profiles intact."
 
     static func local(engineFound: Bool) -> String {
-        let task = engineFound ? "Check that Game Files lists my archives, then return to the launcher." :
-            "Help me locate my existing engine folder. Leave Choose Folder to me because it immediately launches the game."
-        return "Help me check the local edition of Ethanol on my Mac. \(task)\n\(limits)"
+        let task = engineFound ? "Check that Game Files lists my archives, then return to the launcher." : repair
+        return "Help me check Ethanol Integrated on my Mac. \(task)\n\(limits)"
     }
 
     static func standalone(folder: URL?, game: URL? = nil, runtime: Bool = false, image: Bool = false,
@@ -19,9 +19,13 @@ enum SetupPrompt {
                            python: Bool = true, engine: Bool = true, filesOnly: Bool = false) -> String {
         let mode = filesOnly ? "Files" : wantsOnline ? "Online" : "Story"
         var steps = [
-            "Help me finish Ethanol setup on my Mac. Open File → Setup (⌘,) → \(mode). Complete each remaining step or guide me through it.",
+            "Help me finish setup in Ethanol Integrated 2.4.2 (preview) on my Mac. Open File → Setup (⌘,) → \(mode). Complete each remaining step or guide me through it.",
             limits
         ]
+        if !filesOnly && !engine {
+            steps.append(repair)
+            return steps.joined(separator: "\n")
+        }
         if !python {
             steps.append("Python is missing. Check the bundled copy or use Python 3.12–3.14 for a source build, then reopen Ethanol.")
         }
@@ -43,21 +47,19 @@ enum SetupPrompt {
         if game.map(Portable.executable) != true {
             steps.append("If Scarlett isn’t detected, choose my existing \(Portable.exeName).")
         }
-        if !engine {
-            steps.append("Use only my trusted engine. Select Use existing if offered, or Choose engine to select a writable Engine folder or import from an older Ethanol.app. If unavailable, stop without downloading an engine.")
-        }
         if !runtime {
+            steps.append("Check that Rosetta 2 is available for Wine on this Apple silicon Mac. Leave any installation confirmation to me.")
             let source = image ? "Check the selected Game Porting Toolkit 3.0 image." :
                 "For Game Porting Toolkit 3.0, use Choose DMG or Get from Apple."
-            steps.append("\(source) Allow 3 GB free. After I accept the Microsoft Windows SDK license, choose Install if needed.")
+            steps.append("\(source) Allow at least 3 GB free for setup, plus space for game caches. After I accept the Microsoft Windows SDK license, choose Install and leave any Apple prompts to me.")
         }
         if !wantsOnline {
             steps.append("Select Open launcher. Stop when Play is available.")
         } else if runtime && !profile {
             steps.append("The Online profile is missing. Stop and report this without resetting Story.")
         } else {
-            if !clients { steps.append("Choose Download for the Online clients and wait for verification.") }
-            steps.append("Select Open Online. Stop at the server list with Auto selected.")
+            if !clients { steps.append("Choose Download for the VI:MP clients and wait for verification.") }
+            steps.append("Select Open Online. Stop at the VI:MP server list with Auto selected.")
         }
         return steps.joined(separator: "\n")
     }

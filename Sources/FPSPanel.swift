@@ -37,7 +37,7 @@ final class RendererRate {
     private var token: Int32 = -1
     init?(pid: pid_t) {
         self.pid = pid
-        let key = "user.uid.\(getuid()).com.leonard.ethanol.fps.\(pid)"
+        let key = "user.uid.\(getuid()).org.ethanol.fps.\(pid)"
         guard notify_register_check(key, &token) == NOTIFY_STATUS_OK else { return nil }
     }
     deinit { if token >= 0 { notify_cancel(token) } }
@@ -134,6 +134,7 @@ final class FPSPanel {
         game.$phase.combineLatest(choices.$showFPS, game.$shaderStatus, choices.$white)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.follow() }.store(in: &bag)
+        game.$suspended.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.follow() }.store(in: &bag)
         let notifications = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
             notifications.publisher(for: name).receive(on: DispatchQueue.main).sink { [weak self] _ in
@@ -153,7 +154,7 @@ final class FPSPanel {
         let showMeter = choices.showFPS && game.phase == .running
         if !showMeter && panel.isVisible { panel.orderOut(nil) }
         if game.shaderStatus == nil && shaderPanel.isVisible { shaderPanel.orderOut(nil) }
-        guard game.phase == .starting || game.phase == .running, showMeter || game.shaderStatus != nil else {
+        guard !game.suspended, game.phase == .starting || game.phase == .running, showMeter || game.shaderStatus != nil else {
             timer?.invalidate()
             timer = nil
             meter = nil

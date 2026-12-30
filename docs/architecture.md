@@ -1,109 +1,84 @@
-# Ethanol 2.4.1 architecture
+# How Ethanol Integrated works
 
-Ethanol is a native Mac client for browsing a local folder and launching a separately supplied engine. **The private release contains the client and CPython 3.12. It includes no game files, engine, Wine installation, Apple toolkit or multiplayer clients.** Files can run independently. Story and Online execute code outside this repository under the current macOS account.
+**v2.4.2 preview** combines an Apple silicon Swift launcher with an in-bundle engine, a Python viewer and optional multiplayer clients. See [Setup](setup.md) for user instructions, [Build](build.md) for source builds and [Review](review.md) for permissions and network activity.
 
-For the user-facing workflow see [Setup](setup.md). For interpreting frame rates see [Performance](performance.md).
+## App and setup
 
-## From setup to a running process
+The executable uses AppKit and SwiftUI to manage the launcher, setup, Game Files, Online and the in-game panels. The bundle identifier is `org.ethanol.integrated.preview`. Setup reads the saved game paths and computes the next incomplete step for the selected mode.
 
-[main.swift](../Sources/main.swift) owns the launcher window and coordinates Setup, Game files and the server directory. [PortableSetup.swift](../Sources/PortableSetup.swift) computes the steps for the selected mode. Changing modes reuses completed prerequisites. The first incomplete step determines what Setup offers next.
+| Path | Required inputs | Launch path |
+|---|---|---|
+| Files | Python and a folder with at least one readable top-level RPF | Local Python viewer and a WebKit window |
+| Story | Game folder, Scarlett, built-in engine and installed Mac runtime | The bundled launch script runs the renderer through Wine |
+| VI:MP | Story prerequisites plus the VI:MP profile, clients and page helper | The session helper verifies and stages the selected client, then starts the engine |
+| FasterMP | Story prerequisites plus its own two verified DLLs | A separate session helper prepares its own profile and stages FasterMP |
 
-| Mode | Required inputs | Process started by the client |
-| --- | --- | --- |
-| Files | Python and a folder with a readable, nonempty top-level RPF | A local Python file server and a WebKit view |
-| Story | Python, game data, executable, confirmed engine and Mac runtime | Bash runs the selected engine’s launch script |
-| Online | Story prerequisites, a separate Online Wine profile, VI:MP clients and Mac page helper | The Python session manager stages one selected client and invokes the engine |
+The public directory for FasterMP can be browsed before installation. The app and default source build bundle [CPython 3.12](python-runtime.md).
 
-Setup checks the selected folder and its immediate `App` child. For play it looks for `common.rpf`, `data.rpf`, `audio.rpf`, `levels.rpf`, `shaders.rpf`, `textures.rpf` and `script.rpf`. The executable check requires the expected `game_scarlett_master.exe` filename, a readable nonempty regular file and an `MZ` prefix. These checks can detect a misplaced folder or missing file. They cannot establish completeness, game version, provenance or compatibility.
+The folder check examines the selection and its immediate `App` child. For play, Ethanol checks for seven nonempty [required archives](setup.md#connect-the-folder-and-scarlett), the expected executable name and an `MZ` header. These checks detect misplaced files and missing selections. They cannot authenticate the game or establish version compatibility. Preferences retain the paths under `gameFolder` and `gameFile`. Changing installations invalidates an unrelated Scarlett selection.
 
-The app stores absolute paths in its preferences under `gameFolder`, `gameFile` and `clientEngine`. Moving a folder or disconnecting a drive can invalidate a previously working setup. The launcher passes the selected paths to child processes through arguments and environment variables. [Copy AI prompt](../Sources/SetupPrompt.swift) builds a checklist from setup state and writes it to the clipboard. Review the text before sharing it with another service.
+**Copy AI prompt** uses the setup state, known archive names and fixed instructions. It omits selected paths, logs and player information. Its only output is the clipboard.
 
-## Engine selection and import
+## Engine and runtime
 
-[EngineImport.swift](../Sources/EngineImport.swift) handles three cases.
+The engine comes from `Contents/Resources/Engine` inside the app. It includes a modified rebuild of VODKA 0.9.0 under GPL-3.0. See the [engine source and build instructions](build.md). Startup checks the launch script, graphics shim, Windows launcher, renderer, native helpers, shader replacement directory and Story menu files. This is a layout check. There is no engine picker or import from another app.
 
-- **Choose a folder.** Check the selected directory and its exact `Engine` child. A directly linked engine stays at its original location and must be writable. The app declines to attach a folder inside an application bundle in place.
-- **Use an existing installation.** Look only at immediate children of Ethanol’s Library folder. Compare numeric build versions, prefer the newest valid candidate and fall back to an unversioned `Engine`. The suggestion still requires confirmation.
-- **Import an older portable Ethanol app.** Check the legacy bundle identifier, application and executable names, numeric build, executable and embedded `Contents/Resources/Engine` layout. The source can be read-only. After confirmation, recheck the bundle and stage a copy under a unique temporary name. The copy traverses directories by file descriptor, refuses links and special files, and creates files exclusively. It validates the writable result before publishing `Engine-<build>-<UUID>` with an exclusive rename. The old application stays in place.
+The runtime lives outside the app. Setup compares the Apple toolkit image or its inner evaluation image to the expected digest, then uses macOS to mount it. The installer checks D3DMetal 3.0 and the shared graphics library against Apple signing requirements. The MetalFX bridge comes from the verified toolkit image. It verifies pinned Wine 11, template and Microsoft SDK downloads and checks the x64 compiler DLL. SDK download requires explicit license acceptance.
 
-The engine layout check covers the launch script, runtime helper, graphics shim, Windows launcher, renderer, native libraries and a nonempty shader replacement directory. It does not authenticate the publisher, inspect every shader or guarantee that optional menu files exist. The app metadata check is not a signature check. A linked engine can change after selection. **Use an engine only if you trust its source and anyone who can modify it.** Neither discovery nor import runs the engine.
+Installation stages a 64-bit Wine profile and initializes the separate VI:MP profile. Existing runtime directories are protected against replacement. A partial failure can leave one profile present. Inspect both paths before retrying. FasterMP creates its own profile at first launch.
 
-## File viewer and loopback boundary
+Story prepares the writable menu directory only if the optional menu is enabled. The expected plugins must match the bundled copies. Community sessions stage their own modules separately. They share the installed Wine binaries with Story and keep separate state. This separation provides no operating-system sandbox.
 
-[StudioWindow.swift](../Sources/StudioWindow.swift) starts [portable.py](../viewer/rpf9/portable.py) using the interpreter selected by Setup. Python runs with isolated imports, bytecode writes disabled and unbuffered output. The child receives the selected directory and a fresh session identifier. It binds to an ephemeral port on IPv4 loopback. The app checks the session’s health endpoint before loading the viewer in a nonpersistent WebKit data store.
+## Local file viewer
 
-| Request below the session URL | Result |
-| --- | --- |
-| `api/info` | Readiness marker |
-| `api/files` | Folder name and recursive inventory of visible regular files |
-| `api/files/inspect` | Metadata and a format-specific preview for a relative path |
-| `api/files/media` | Supported local image, audio or video bytes, including byte ranges for seeking |
+Game Files starts a Python process with a fresh session identifier and a temporary loopback port. The launcher checks readiness before loading the session URL in a nonpersistent WebKit view.
 
-The server checks the loopback Host header and session prefix. It handles GET and HEAD requests. [The inventory](../viewer/rpf9/disk_inventory.py) skips hidden entries and symbolic links. Preview reads reject unsafe path components and open each component relative to a directory descriptor without following links. The native bridge checks the main frame, window, page URL and origin. It accepts only launcher return, window dragging and zoom. Closing the window stops the server. A parent-process watcher also shuts it down if the launcher disappears.
+| Session route | Purpose |
+|---|---|
+| `api/info` | Readiness |
+| `api/files` | Recursive inventory of visible files within the selected directory |
+| `api/files/inspect` | Metadata and a format-specific preview |
+| `api/files/media` | Supported loose media, with byte ranges for seeking |
 
-The [viewer](../viewer/rpf9/ui/portable.html) shows five public RPF9 header fields from a 64-byte read. It does not unpack nested assets. Text previews stop at 512 KiB. Images have a 32 MiB file limit, with an additional 64-million-pixel check for PNG previews. Media support depends on WebKit’s codecs.
+The server checks the loopback host and session prefix. Inventory skips hidden entries and symlinks. Reads open path components relative to the selected directory and reject unsafe traversal. Keep the session URL private because it is reachable on the same Mac. Closing the viewer stops its server.
 
-**The server is reachable from this Mac.** A process on the same Mac that obtains a live session URL could request supported files in the chosen folder. Attach only the intended data directory. Keep session URLs and screenshots displaying local paths private.
+RPF9 inspection reads a 64-byte header. The viewer leaves archive contents packed. Text previews stop at 512 KiB, image files at 32 MiB, and playback depends on WebKit codec support.
 
-## Compatibility runtime
+## Multiplayer routing
 
-[runtime_setup.py](../runtime_setup.py) checks the selected Game Porting Toolkit 3.0 image or its inner evaluation image against the expected digest. macOS handles mounting and agreement prompts. The installer takes D3DMetal from the mounted image. It downloads pinned Wine 11 and template archives over HTTPS and verifies their expected lengths and digests. The Setup flow requests explicit SDK acceptance before fetching the Microsoft package and checking its x64 compiler DLL.
+Both directory requests use ephemeral HTTPS sessions, a 1 MiB response limit and disabled redirects. Server listings supply metadata. Installer URLs and file hashes are fixed in the client.
 
-Installation needs at least 3 GiB free before staging. It initializes a 64-bit Wine profile, stops it and can copy that clean profile for Online. It preserves an existing Online profile and refuses to replace an existing runtime directory. The runtime and Online profile publish separately, so a failed run can leave one of them present. Check both locations before retrying.
+### VI:MP
 
-At play time, the engine supplies the launch script and renderer. Wine provides the Windows environment, while D3DMetal translates graphics work for Metal. The client can check expected files and pass options. Actual rendering, shader compilation, controller behavior and game compatibility depend on the supplied components.
+**Auto** selects Beta `0.4.1-beta.2` for advertised versions `0.4.1-beta.1` and `0.4.1-beta.2`. Other versions select Stable `0.4.0`. An explicit choice overrides Auto. The server may reject the selection. Ethanol does not automatically retry with another build.
 
-## Story and Online isolation
+The launcher sends a bounded JSON object with the endpoint and public name to the helper through standard input. The helper validates the request, checks the chosen client and page helper, and prepares a fresh session directory. VI:MP receives the endpoint and name in its environment. A per-client lock prevents overlapping sessions. Story save slots stay out of VI:MP. The helper requests a 30 FPS cap with frame generation off and writes the [session settings](review.md#online-play). A welcome event can mark a connection as joined before gameplay becomes available.
 
-[Game.swift](../Sources/Game.swift) checks readiness again before launch. Story runs `run_with_eb_shim.sh` in the selected engine folder with the Story Wine prefix, state and logs. The safe profile requests windowed 1280 × 720, a 0.67 scale and frame generation off. This sets a frame-rate target. Use actual samples to judge performance.
+### FasterMP
 
-[FPSPanel.swift](../Sources/FPSPanel.swift) needs a recent, valid renderer log sample before it displays a number. It prefers a live reading, then the older renderer’s window-title sample, then the rounded log value. If the last log sample is over 12 seconds old, the badge stops using it. A missing badge can therefore indicate stale telemetry even when the game window is visible.
+The browser accepts protocol 11 listings with a valid public endpoint, matching port, plausible capacity and player count, and a 64-character hexadecimal fingerprint. It deduplicates addresses, keeps only player counts and ranks occupied servers with free slots first. Reported occupancy can change before launch.
 
-[CommunityServers.swift](../Sources/CommunityServers.swift) fetches the VI:MP master list over HTTPS with an ephemeral session, a 1 MiB response limit and redirects disabled. Refreshing the list contacts the directory. Selecting a row does not join. [CommunityClient.swift](../Sources/CommunityClient.swift) resolves the build before asking for confirmation.
+The installer pins build **215**. It checks the archive and selected members against expected sizes and SHA-256 digests, declines redirects and preserves conflicting files. Launch rechecks `sixm.dll` and `sixm_host.dll` and stages only those two client modules. Automatic updates are disabled in this profile.
 
-| Selection | Version passed to the session manager |
-| --- | --- |
-| Auto with server version `0.4.1-beta.1` or `0.4.1-beta.2` | Beta `0.4.1-beta.2` |
-| Auto with any other version, including `0.3.9` | Stable `0.4.0` |
-| Stable or Beta | The explicitly selected client version |
+A confirmed destination travels to the session helper over standard input. The helper writes a single-launch request with the endpoint, fingerprint and mode and removes its own request on exit. A launch without an explicit destination may use the client’s prior session. The renderer requests 30 FPS with frame generation off. The companion test reached a host timeout on M5 before joining. No successful FasterMP session has been established for this build.
 
-[install_online.py](../install_online.py) uses fixed release locations, archive sizes and hashes. It checks the selected members before publishing missing files individually and refuses conflicting existing files. A retry can reuse verified files from a partially completed installation. [community.py](../community.py) validates a public IPv4 endpoint, player name and session identifier, then verifies the chosen client and Mac page helpers again. The server list supplies neither executable paths nor download URLs. The client does not retry a refused join automatically with another build.
+## Local storage
 
-[ClientPrivacy](../Sources/Privacy.swift) limits the environment inherited by child processes to selected system values and an explicit search path. The launcher adds its own display, profile and engine settings. The native join action sends the player name and endpoint to the Python helper as a bounded JSON object on a one-use standard input pipe. Neither field is a command-line argument in that flow. The helper also accepts explicit arguments for older tools, which do not have this privacy property.
+All paths below are relative to the current user’s home folder. **Support** means `Library/Application Support/Ethanol Integrated`. **Logs** means `Library/Logs/Ethanol Integrated`.
 
-VI:MP still needs the name and endpoint in its own environment. The client and other processes running under the same Mac account can potentially access that information. The launcher creates its output files with owner-only permissions and reports generic errors in place of arbitrary engine output. This does not scrub historical or third-party logs.
+| Path | Contents |
+|---|---|
+| `Support/Library/Runtime-3` | Wine and Story’s `free-prefix` |
+| `Support/Library/Story` | Story state, settings and optional menu files |
+| `Support/VI-MP` | VI:MP clients, `free-prefix`, shader cache and optional `recent-servers.json` |
+| `Support/VI-MP/Sessions/<id>` | Per-launch VI:MP data, modules and diagnostics |
+| `Support/FasterMP` | FasterMP client, `free-prefix`, data and shader cache |
+| `Support/FasterMP/Sessions/<id>` | Session modules and host log under `mods` |
+| `Logs/Story/ethanol_app.log` | Story launch output |
+| `Logs/multiplayer.log` and `Logs/faster.log` | VI:MP and FasterMP launch output |
 
-Each join uses a fresh session directory. The Online helper requests a 30 FPS cap with frame generation off, sets voice, personal pages and both VI:MP log-upload options to zero in the session configuration, and uses a separate Mac window for server pages. It takes an exclusive Online session lock before launch. Online sessions share their own Wine prefix and shader cache. Only selected settings and player preferences from earlier Online profiles are eligible for carryover. The helper does not copy Story save slots.
+The launcher filters inherited environment variables for child processes. It opens its launch logs with owner-only permissions and reports short errors instead of copying arbitrary third-party output into the interface. Local logs and client profiles can still contain identifying details. [Redact diagnostics](review.md#local-data) before sharing.
 
-**These are separate storage locations within one user account.** The same external engine and Wine installation are used for both modes. A client hash match identifies expected bytes. It does not establish that a server is safe, that its pages are trustworthy or that it will accept the client. The launcher records a welcome message as **Joined**. It watches new log entries for later progress or a refusal. A welcome event alone does not establish playable access.
+## Interpreting performance
 
-## Diagnostics and data handling
-
-Paths below are relative to the current user’s home folder. `Support` means `Library/Application Support/Ethanol`.
-
-| Location | What to check |
-| --- | --- |
-| `Support/Library/Runtime-3` | Wine bundle and Story `free-prefix` |
-| `Support/Library/Story` | Story state, including `data/7952987A/settings.ini` |
-| `Library/Logs/Ethanol/Story/ethanol_app.log` | Story launch output. Renderer logs are in the same folder. |
-| `Library/Logs/Ethanol/multiplayer.log` | Online launcher output |
-| `Support/VI-MP/free-prefix` and `Support/VI-MP/shader-cache` | Online profile and persistent shader cache |
-| `Support/VI-MP/Sessions/<id>` | Session data, staged mods, renderer logs and `pages.log` |
-| `Support/VI-MP/recent-servers.json` | Optional local join results. History defaults to off. When enabled the UI considers entries up to seven days old. |
-
-Start with the failed step, app build, macOS version and selected mode. If needed, share only the relevant error lines. Remove local paths, player names, server addresses, session identifiers and credentials. Avoid sharing complete logs, preferences, Wine profiles or save folders.
-
-## Reproducing checks without game files
-
-Use a logged-in Apple silicon Mac with the Command Line Tools and Python 3.12–3.14. Run from the repository root. The private release bundles its own interpreter. A default source build looks for a versioned Python installation from python.org or Homebrew. The optional `ETHANOL_BUNDLE_PYTHON=1` build uses [bundle-python.sh](../bundle-python.sh) and can download a [pinned interpreter archive](python-runtime.md). The test script prefers the bundled interpreter and uses host Python for a default source build.
-
-```bash
-PYTHONPATH="$PWD/viewer" python3 -B -m unittest discover -s tests
-output="$(mktemp -d)"
-bash build.sh "$output"
-bash check.sh "$output/Ethanol.app"
-```
-
-[check.sh](../check.sh) verifies the local ad hoc signature, checks the [package inventory](../check_package.py) for unexpected files and runs the Python tests again. The inventory compares file names. Review contents independently before publishing. Signature verification here checks bundle integrity. It cannot verify a publisher’s identity or establish notarization. The script uses a temporary home for the native checks. `--check` exercises settings, setup decisions, launch options and connection-state logic. `--files-smoke-test` creates a synthetic RPF header and nested XML file, checks filtering, search, preview and the launcher return path, then repeats the round trip. The installer tests use fixtures and simulated downloads.
-
-These checks cover the client and the local viewer. They do not measure FPS, install the real runtime, execute a supplied engine or test a live server.
+The FPS panel uses a live sample when available, then a renderer title sample or recent log reading. Stale data can cause the badge to disappear. Generated display frames and end-to-end input latency require separate measurements. The [M5 benchmark report](performance.md) covers earlier builds. The companion integrated build tested suspension and resumption at the account picker.

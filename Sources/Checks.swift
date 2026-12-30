@@ -18,6 +18,12 @@ enum Checks {
 
         let s = PresetStore(), c = Choices(store: s, defaults: d)
         check(c.showFPS, "Ethanol FPS is on by default")
+        check(StoryHold.allowed(online: false, local: true, live: true, compiling: false, age: 3), "Recent, running Story can pause")
+        check(!StoryHold.allowed(online: true, local: true, live: true, compiling: false, age: 3), "Online cannot pause")
+        check(!StoryHold.allowed(online: false, local: false, live: true, compiling: false, age: 3), "Attached games cannot pause")
+        check(!StoryHold.allowed(online: false, local: true, live: true, compiling: true, age: 3), "No pause during shader warm-up")
+        check(!StoryHold.allowed(online: false, local: true, live: true, compiling: false, age: 10), "Stale game cannot pause")
+        check(!StoryHold.allowed(online: false, local: true, live: false, compiling: false, age: 1), "Starting or stopping game cannot pause")
         let beforeFPS = c.options
         c.showFPS = false
         check(!Choices(store: s, defaults: d).showFPS && c.options == beforeFPS, "FPS switch persists independently from game options")
@@ -44,8 +50,22 @@ enum Checks {
         check(FPSMeter.frame(in: window, on: display, safeTop: 0).map { window.contains($0) && $0.maxY < window.maxY - 28 } == true &&
               FPSMeter.frame(in: display, on: display, safeTop: 38).map { $0.maxY < display.maxY - 38 } == true &&
               FPSMeter.frame(in: .zero, on: display, safeTop: 0) == nil, "counter stays inside a window or below the notch on a second display")
+        let fingerprint = String(repeating: "a", count: 64)
+        let sample = """
+        {"servers":[{"name":"Test (free roam)","join":"8.8.8.8:30120","port":30120,"players":[],"max_players":64,"version":11,"fingerprint":"\(fingerprint)"}]}
+        """
+        let entries = try? FasterDirectory.parse(Data(sample.utf8))
+        check(entries?.first?.target == "8.8.8.8:30120 \(fingerprint) free", "FasterMP uses the fingerprint and mode of the same public listing")
+        for bad in [sample.replacingOccurrences(of:"8.8.8.8", with:"127.0.0.1"),
+                    sample.replacingOccurrences(of:fingerprint, with:"bad")] {
+            let entries = try? FasterDirectory.parse(Data(bad.utf8))
+            check(entries?.contains(where: { $0.joinable }) != true, "FasterMP cannot join unsafe or incomplete directory entries")
+        }
+        check(Game.fasterState("host: title verified") == "FasterMP · Waiting for game" &&
+              Game.fasterState("host: installed").contains("F8") &&
+              Game.fasterState("host: not installed").contains("unavailable"), "FasterMP launch status follows the host, never renderer FPS")
         let joinID = UUID().uuidString
-        let liveLog = dir.appendingPathComponent("Ethanol/VI-MP/Sessions/\(joinID)/logs/vodka_20261230.log")
+        let liveLog = dir.appendingPathComponent("Ethanol Integrated/VI-MP/Sessions/\(joinID)/logs/vodka_20261230.log")
         check(OnlinePresentation.matches(liveLog, session: joinID) &&
               !OnlinePresentation.matches(liveLog, session: UUID().uuidString) &&
               !OnlinePresentation.matches(dir.appendingPathComponent("vodka_20261230.log"), session: joinID) &&
@@ -167,19 +187,20 @@ enum Checks {
         check(setup.next(.online) == .clients, "Online client install follows the separate profile")
         setup.clients = true
         check(SetupMode.allCases.allSatisfy { setup.next($0) == .finish }, "complete setup offers an explicit finish action")
-        let engineFixture = dir.appendingPathComponent("Test Engine")
-        check(EngineImport.resolve(engineFixture)?.path == engineFixture.path && EngineImport.resolve(fixture) == nil,
-              "only the portable layout is accepted as an engine")
-        for version in [9, 12] {
-            try? fm.copyItem(at: engineFixture, to: dir.appendingPathComponent("Engine-" + String(version)))
-        }
-        check(EngineImport.suggested(in: dir)?.lastPathComponent == "Engine-12", "suggest the newest complete prior engine")
-        let fresh = SetupPrompt.standalone(folder: nil, engine: false)
+        check(Portable.hasEngine && Portable.engine.deletingLastPathComponent().path == Portable.assets.path,
+              "only the engine inside this app can be selected")
+        check(GameSelection(pair: [fixture, gameExe])?.executable == gameExe &&
+              GameSelection(pair: [gameExe, fixture])?.folder.path == fixture.path &&
+              GameSelection(pair: [fixture, fixture]) == nil, "drop a separate executable in either order")
+        let damaged = SetupPrompt.standalone(folder: nil, engine: false)
+        check(damaged.contains("Reinstall Ethanol") && !damaged.contains("Open launcher") &&
+              !damaged.contains("Get from Apple"), "a damaged app cannot request a different engine")
+        let fresh = SetupPrompt.standalone(folder: nil)
         check(fresh.contains("→ Story") && fresh.contains("Choose folder") && fresh.contains(Portable.exeName) &&
-              fresh.contains("Use existing") && fresh.contains("Choose engine") && fresh.contains("older Ethanol.app") &&
-              fresh.contains("Get from Apple") && fresh.contains("Choose DMG") && fresh.contains("Microsoft Windows SDK") &&
+              !fresh.contains("Use existing") && !fresh.contains("Choose engine") && !fresh.contains("older Ethanol.app") &&
+              fresh.contains("Rosetta 2") && fresh.contains("Get from Apple") && fresh.contains("Choose DMG") && fresh.contains("Microsoft Windows SDK") &&
               fresh.contains("Open launcher") && !fresh.contains("Online") && !fresh.contains("Python"),
-              "fresh Story prompt covers the folder, trusted engine and runtime without optional downloads")
+              "fresh Story prompt covers the folder, built-in engine and runtime without optional downloads")
         let emptyFiles = SetupPrompt.standalone(folder: dir.appendingPathComponent("private-drive"),
                                                 python: false, filesOnly: true)
         check(emptyFiles.contains("→ Files") && emptyFiles.contains("Reconnect") && emptyFiles.contains("Choose folder") &&
@@ -197,7 +218,7 @@ enum Checks {
         for file in Portable.missing(fixture) { try? Data("RPF9".utf8).write(to: fixture.appendingPathComponent(file)) }
         let ready = SetupPrompt.standalone(folder: fixture, game: gameExe, runtime: true,
                                            clients: true, profile: true, wantsOnline: true)
-        check(ready.contains("server list") && ready.contains("Auto") && ready.contains("Open Online") &&
+        check(ready.contains("VI:MP") && ready.contains("server list") && ready.contains("Auto") && ready.contains("Open Online") &&
               ["Install", "Download", "Choose engine", ".rpf", "Open launcher"].allSatisfy { !ready.contains($0) },
               "ready Online prompt finishes at the server list without installing anything")
         let storyReady = SetupPrompt.standalone(folder: fixture, game: gameExe, runtime: true)
@@ -209,8 +230,8 @@ enum Checks {
               !noProfile.contains("Open Online") && !noProfile.contains("Download"),
               "a missing Online profile stops setup without disturbing Story")
         let local = SetupPrompt.local(engineFound: false)
-        check(local.contains("engine folder") && local.contains("immediately launches") &&
-              !SetupPrompt.local(engineFound: true).contains("Choose Folder"), "local prompt handles the separate engine picker")
+        check(local.contains("Reinstall Ethanol") && !local.contains("immediately launches") &&
+              !SetupPrompt.local(engineFound: true).contains("Choose Folder"), "local prompt handles a damaged app")
         let prompts = [fresh, emptyFiles, files, partial, ready, storyReady, noProfile, local]
         check(prompts.allSatisfy { text in
             text.contains("Never launch the game or join a server") && text.contains("approvals to me") &&
@@ -262,7 +283,7 @@ enum Checks {
         try? "{}".write(to: PresetStore.ownFile, atomically: true, encoding: .utf8)
         check(PresetStore().custom == nil && fm.fileExists(atPath: PresetStore.ownFile.path), "a file with parts missing is still read")
         // Today's format, word for word. If this fails, a change to Picks or Preset would throw away what the user saved.
-        try? #"{"presets":[{"id":"own-LEO","name":"LEO","picks":{"size":"1920x1080","upscaler":"fsr","scale":"0.50","frameGen":true,"people":"10%","traffic":"25%"}}],"custom":{"size":"1280x720"},"runs":{"a":{"fps":27.4,"minutes":31}}}"#
+        try? #"{"presets":[{"id":"own-CITY","name":"CITY","picks":{"size":"1920x1080","upscaler":"fsr","scale":"0.50","frameGen":true,"people":"10%","traffic":"25%"}}],"custom":{"size":"1280x720"},"runs":{"a":{"fps":27.4,"minutes":31}}}"#
             .write(to: PresetStore.ownFile, atomically: true, encoding: .utf8)
         let old = PresetStore()
         check(old.mine.first?.picks == Picks(size: "1920x1080", upscaler: "fsr", scale: "0.50", frameGen: true, people: "10%", traffic: "25%") && old.custom?.size == "1280x720" && old.run("a")?.minutes == 31, "a file of the first version is read in full")

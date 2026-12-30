@@ -3,16 +3,21 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The client can browse a folder without any engine or Windows dependencies.
-/// Only an engine explicitly selected by the user may be launched.
+/// In this edition, only code in this signed bundle can supply the engine.
 enum Portable {
     static let enabled = (Bundle.main.object(forInfoDictionaryKey: "EthanolPortable") as? NSNumber)?.boolValue == true
     static let assets = Bundle.main.resourceURL!
     static let home = FileManager.default.homeDirectoryForCurrentUser
-    static let root = home.appendingPathComponent("Library/Application Support/Ethanol/Library")
-    static let runtime = root.appendingPathComponent("Runtime-3")
-    static var engine: URL {
-        saved("clientEngine") ?? root.appendingPathComponent("Engine")
+    static let support = home.appendingPathComponent("Library/Application Support/Ethanol Integrated")
+    static let root = support.appendingPathComponent("Library")
+    static let logs = home.appendingPathComponent("Library/Logs/Ethanol Integrated")
+    static let menu = root.appendingPathComponent("Story/Menu-2802")
+    static let faster = support.appendingPathComponent("FasterMP")
+    static var fasterFiles: Bool {
+        ["sixm.dll", "sixm_host.dll"].allSatisfy { nonempty(faster.appendingPathComponent("Client/" + $0)) }
     }
+    static let runtime = root.appendingPathComponent("Runtime-3")
+    static let engine = assets.appendingPathComponent("Engine")
     static let python = findPython()
     static var hasPython: Bool { fm.isExecutableFile(atPath: python.path) }
     private static func findPython() -> URL {
@@ -29,24 +34,24 @@ enum Portable {
     }
     static let engineFiles = ["run_with_eb_shim.sh", "kit/macos/common_m5.sh",
         "build/d3d12_eb_shim.dll", "build/vodka_eb_launch.exe",
-        "ethanol/runtime/vodka.exe", "ethanol/native/ethanol_boost.dylib",
+        "ethanol/runtime/vodka.exe", "ethanol/runtime/bindings.ini",
+        "ethanol/menu/mods/EthanolMenu.asi", "ethanol/menu/mods/ViceHook.dll", "ethanol/menu/mods/emotes.bin",
+        "ethanol/runtime/fsr/amd_fidelityfx_loader_dx12.dll", "ethanol/native/ethanol_boost.dylib",
         "ethanol/native/ethanol_sound.dylib", "ethanol/native/ethanol_window.dylib"]
-    static func engineProblem(_ folder: URL, requireWritable: Bool = true) -> String? {
+    static func engineProblem(_ folder: URL) -> String? {
         for name in engineFiles where !nonempty(folder.appendingPathComponent(name)) {
-            return "Missing " + name + ". Choose a complete portable Engine folder."
+            return "Missing " + name + ". Reinstall Ethanol."
         }
         let shaders = folder.appendingPathComponent("ethanol/runtime/shader-replace")
         guard let files = try? fm.contentsOfDirectory(atPath: shaders.path), !files.isEmpty else {
-            return "Choose the portable Engine folder with its shader replacements."
+            return "Reinstall Ethanol to restore the missing shaders."
         }
-        guard !requireWritable || fm.isWritableFile(atPath: folder.path) else { return "Choose a writable copy of your Engine folder." }
         return nil
     }
     static var hasEngine: Bool {
-        guard let selected = saved("clientEngine") else { return false }
-        return engineProblem(selected) == nil
+        engineProblem(engine) == nil
     }
-    static let mp = home.appendingPathComponent("Library/Application Support/Ethanol/VI-MP")
+    static let mp = support.appendingPathComponent("VI-MP")
     static let exeName = "game_scarlett_master.exe"
     static let required = ["common.rpf", "data.rpf", "audio.rpf", "levels.rpf", "shaders.rpf", "textures.rpf", "script.rpf"]
     static let fm = FileManager.default
@@ -99,7 +104,8 @@ enum Portable {
                    "GTA6_FREE_WINE_DIR": runtime.appendingPathComponent("free-wine").path,
                    "GTA6_FREE_PREFIX": runtime.appendingPathComponent("free-prefix").path,
                    "GTA6_M5_STATE": root.appendingPathComponent("Story").path,
-                   "GTA6_M5_LOGS": home.appendingPathComponent("Library/Logs/Ethanol/Story").path]
+                   "GTA6_M5_LOGS": logs.appendingPathComponent("Story").path,
+                   "ETHANOL_MENU": menu.path]
         if let directory { env["ETHANOL_GAME_DIR"] = directory.path }
         if let file { env["ETHANOL_SCARLETT_EXE"] = file.path }
         return env
@@ -109,8 +115,25 @@ enum Portable {
         if file == nil { unsetenv("ETHANOL_SCARLETT_EXE") }
         for (key,value) in environment() { setenv(key, value, 1) }
     }
-    static func prepareEngine() throws {
+    // The renderer runs in place. Only the Story menu needs a writable location
+    // for the process rendezvous and its log. Never give either to Online.
+    static func prepareEngine(storyMenu: Bool = false) throws {
         guard hasEngine else { throw CocoaError(.fileNoSuchFile) }
+        guard storyMenu else { return }
+        let source = engine.appendingPathComponent("ethanol/menu/mods")
+        try fm.createDirectory(at: menu.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard menu.resolvingSymlinksInPath().path == menu.path else { throw CocoaError(.fileReadNoPermission) }
+        if !fm.fileExists(atPath: menu.path) {
+            let temporary = menu.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+            try fm.copyItem(at: source, to: temporary)
+            try fm.moveItem(at: temporary, to: menu)
+        }
+        let plugins = try fm.contentsOfDirectory(at: menu, includingPropertiesForKeys: nil)
+            .filter { ["asi", "dll"].contains($0.pathExtension.lowercased()) }
+        guard Set(plugins.map(\.lastPathComponent)) == ["EthanolMenu.asi", "ViceHook.dll"],
+              plugins.allSatisfy({ $0.resolvingSymlinksInPath().path == $0.path &&
+                  fm.contentsEqual(atPath: $0.path, andPath: source.appendingPathComponent($0.lastPathComponent).path) })
+        else { throw CocoaError(.fileReadCorruptFile) }
     }
     static func storyOptions(_ options: [String]) -> [String] {
         let safe = options == ["--safe-profile"]
@@ -129,8 +152,42 @@ enum SetupMode: String, CaseIterable {
     }
 }
 
+/// Validate the entire selection before changing either saved path.
+struct GameSelection {
+    let folder: URL
+    let executable: URL?
+
+    init?(pair urls: [URL]) {
+        guard urls.count == 2, urls.allSatisfy({ $0.isFileURL }),
+              let file = urls.first(where: Portable.executable),
+              let directory = urls.first(where: { $0 != file }),
+              let resolved = Portable.resolve(directory) else { return nil }
+        folder = resolved
+        executable = file
+    }
+
+    init?(folder url: URL, previousFolder: URL?, previousFile: URL?) {
+        guard let resolved = Portable.resolve(url) else { return nil }
+        folder = resolved
+        // Respect an explicit choice, including Scarlett dropped before the folder.
+        // Changing installations must never silently carry the old executable over.
+        if previousFolder == nil || previousFolder?.standardizedFileURL.path == resolved.standardizedFileURL.path,
+           let previousFile, Portable.executable(previousFile) {
+            executable = previousFile
+        } else {
+            let adjacent = resolved.appendingPathComponent(Portable.exeName)
+            executable = Portable.executable(adjacent) ? adjacent : nil
+        }
+    }
+
+    func save(to preferences: UserDefaults) {
+        preferences.set(folder.path, forKey: "gameFolder")
+        preferences.set(executable?.path, forKey: "gameFile")
+    }
+}
+
 enum SetupStep: String, CaseIterable {
-    case python = "Python", folder = "Game folder", exe = "Scarlett", engine = "Engine"
+    case python = "Python", folder = "Game folder", exe = "Scarlett", engine = "Built-in engine"
     case runtime = "Runtime", clients = "Online", finish = "Ready"
 }
 
@@ -173,13 +230,11 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
     @Published var agreed = false
     @Published var waiting = false
     @Published var dragging = false
-    @Published var suggestion: URL?
     private var process: Process?
     private var observer: Timer?
     private var picture: Bool { CommandLine.arguments.contains("--setup-picture") }
     var folder: URL? { Portable.directory }
     var game: URL? { Portable.file }
-    var engine: URL? { Portable.saved("clientEngine") }
     var missing: [String] = []
 
     func refresh() {
@@ -189,7 +244,6 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         state = SetupState(python: Portable.hasPython, folder: browse, complete: missing.isEmpty,
                            exe: game.map(Portable.executable) == true, engine: Portable.hasEngine,
                            runtime: runtime, profile: Portable.hasOnlineProfile, clients: Portable.onlineFiles)
-        suggestion = state.engine ? nil : EngineImport.suggested(in: Portable.root)
         (NSApp.delegate as? AppDelegate)?.game.refreshSetup()
     }
     func setMode(_ choice: SetupMode) {
@@ -262,7 +316,7 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
     func choose(_ kind: SetupStep) {
         guard !active else { return }
         let panel = NSOpenPanel()
-        panel.canChooseDirectories = kind == .folder || kind == .engine
+        panel.canChooseDirectories = kind == .folder
         panel.canChooseFiles = kind != .folder
         panel.allowsMultipleSelection = false
         panel.prompt = "Choose"
@@ -273,9 +327,6 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         case .exe:
             panel.message = "Choose your game_scarlett_master.exe file."
             panel.directoryURL = folder
-        case .engine:
-            panel.message = "Choose a trusted Engine folder or an earlier portable Ethanol app."
-            panel.directoryURL = suggestion?.deletingLastPathComponent()
         case .runtime:
             panel.message = "Choose Apple’s Game Porting Toolkit 3.0 disk image."
             panel.directoryURL = Portable.home.appendingPathComponent("Downloads")
@@ -288,19 +339,43 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func dropped(_ providers: [NSItemProvider]) -> Bool {
-        guard !active, let provider = providers.first else { return false }
-        provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { [weak self] data, _ in
-            let url = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
-            DispatchQueue.main.async {
-                guard let self, self.presented, !self.active else { return }
-                guard let url, url.isFileURL else { self.message = "Drop a local file or folder from Finder."; return }
-                let ext = url.pathExtension.lowercased()
-                if ext == "rpf" { self.attach(url.deletingLastPathComponent(), as: .folder) }
-                else if self.mode == .files { self.attach(url, as: .folder) }
-                else if ext == "exe" { self.attach(url, as: .exe) }
-                else if ext == "dmg" { self.selectStep(.runtime); self.attach(url, as: .runtime) }
-                else if ext == "app" || EngineImport.resolve(url) != nil { self.attach(url, as: .engine) }
-                else { self.attach(url, as: .folder) }
+        guard !active, let window, !providers.isEmpty else { return false }
+        let count = providers.count
+        guard count == 1 || (count == 2 && mode != .files) else {
+            message = mode == .files ? "Drop one game folder or RPF file." : "Drop just your game folder and Scarlett together."
+            return false
+        }
+        var urls = [URL]()
+        let receive: @MainActor @Sendable (URL?) -> Void = { [weak self, weak window, mode, step] url in
+            guard let self, let window, self.window === window, !self.active,
+                  self.mode == mode, self.step == step else { return }
+            guard let url, url.isFileURL else { self.message = "Drop a local file or folder from Finder."; return }
+            urls.append(url)
+            guard urls.count == count else { return }
+            if count == 2 {
+                guard let pair = GameSelection(pair: urls) else {
+                    self.message = "Drop a folder with RPF archives and a readable game_scarlett_master.exe together."
+                    return
+                }
+                pair.save(to: .standard)
+                Portable.publish()
+                self.advance()
+                return
+            }
+            let ext = url.pathExtension.lowercased()
+            if ext == "rpf" { self.attach(url.deletingLastPathComponent(), as: .folder) }
+            else if mode == .files { self.attach(url, as: .folder) }
+            else if ext == "exe" { self.attach(url, as: .exe) }
+            else if ext == "dmg" {
+                self.selectStep(.runtime)
+                self.attach(url, as: .runtime)
+            }
+            else { self.attach(url, as: .folder) }
+        }
+        for provider in providers {
+            provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
+                let url = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+                DispatchQueue.main.async { receive(url) }
             }
         }
         return true
@@ -310,9 +385,6 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         message = ""
         let prefs = UserDefaults.standard
         switch kind {
-        case .engine:
-            confirmEngine(url)
-            return
         case .runtime:
             guard url.pathExtension.lowercased() == "dmg", Portable.nonempty(url) else {
                 message = "Choose an Apple disk image (.dmg)."; return
@@ -321,13 +393,10 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
             dmg = url
             return
         case .folder:
-            guard let found = Portable.resolve(url) else {
+            guard let selection = GameSelection(folder: url, previousFolder: folder, previousFile: game) else {
                 message = "No readable RPF archives here. Choose the extracted App folder."; return
             }
-            let candidate = found.appendingPathComponent(Portable.exeName)
-            if Portable.executable(candidate) { prefs.set(candidate.path, forKey: "gameFile") }
-            else if found.standardizedFileURL != folder?.standardizedFileURL { prefs.removeObject(forKey: "gameFile") }
-            prefs.set(found.path, forKey: "gameFolder")
+            selection.save(to: prefs)
         case .exe:
             guard Portable.executable(url) else { message = "Choose a readable game_scarlett_master.exe file."; return }
             prefs.set(url.path, forKey: "gameFile")
@@ -339,43 +408,6 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         advance()
     }
 
-    private func confirmEngine(_ url: URL) {
-        guard let w = window else { return }
-        let bundled = EngineImport.embedded(in: url)
-        let direct = EngineImport.resolve(url)
-        guard let selected = bundled ?? direct else {
-            message = "Choose a complete Engine folder or a portable Ethanol app that includes one."
-            return
-        }
-        let alert = NSAlert()
-        alert.messageText = bundled == nil ? "Use this engine?" : "Import this engine?"
-        let detail = bundled == nil ? "Play will run code from this folder." : "Ethanol will copy the engine into Application Support and leave the original app in place."
-        alert.informativeText = "\(detail) Only continue if you trust its source.\n\n\(selected.path)"
-        alert.addButton(withTitle: bundled == nil ? "Use engine" : "Import engine")
-        alert.addButton(withTitle: "Cancel")
-        alert.beginSheetModal(for: w) { [weak self] answer in
-            guard let self, answer == .alertFirstButtonReturn else { return }
-            guard let bundled else { self.saveEngine(selected); return }
-            self.active = true
-            self.message = "Copying the engine…"
-            DispatchQueue.global(qos: .userInitiated).async {
-                let result = Result { try EngineImport.importCopy(from: bundled, into: Portable.root) }
-                DispatchQueue.main.async {
-                    self.active = false
-                    switch result {
-                    case .success(let folder): self.saveEngine(folder)
-                    case .failure: self.message = "Couldn’t import the engine. Check the original app and free disk space."
-                    }
-                }
-            }
-        }
-    }
-    private func saveEngine(_ selected: URL) {
-        guard Portable.engineProblem(selected) == nil else { message = "This engine is incomplete or read-only."; return }
-        UserDefaults.standard.set(selected.path, forKey: "clientEngine")
-        Portable.publish()
-        advance()
-    }
     private func detect() {
         let downloads = Portable.fm.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? Portable.home.appendingPathComponent("Downloads")

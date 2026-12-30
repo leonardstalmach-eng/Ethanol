@@ -515,7 +515,7 @@ final class StudioWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKSc
 
     @objc private func showAbout() {
         let alert = NSAlert()
-        alert.messageText = "Ethanol"
+        alert.messageText = "Ethanol Integrated"
         alert.informativeText = "Read-only game file browser for macOS.\n\nGame folder\n\(backend.folder?.lastPathComponent ?? "Unavailable")"
         alert.alertStyle = .informational
         alert.runModal()

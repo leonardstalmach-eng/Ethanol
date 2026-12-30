@@ -1,5 +1,7 @@
 # Ethanol performance on the M5
 
+> All gaming and frame generation numbers below come from earlier local builds. The integrated 2.4.2 preview has a new renderer build and a shader translation fix. These numbers do not establish its performance. Plan for a new shader warmup on the first launch.
+
 **Start with Window mode and keep the game in front.** On one M5 MacBook Pro, Online averaged **28.25 FPS on foot** near spawn and **21.8 FPS while driving** in a separate, much shorter test. Neither test established a steady 30 FPS.
 
 These tests ran on 22 and 30 December 2026 on a MacBook Pro with a 10-core M5 GPU and 32 GB of unified memory. They used earlier local engine and client builds. The review ZIP has not been benchmarked in game. **FPS here counts frames rendered by the game.** Generated frames are excluded.

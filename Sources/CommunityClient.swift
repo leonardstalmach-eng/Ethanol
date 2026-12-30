@@ -92,7 +92,7 @@ enum CommunityChoice: String, CaseIterable {
 enum CommunityClient {
     static let actionTitle = "Join"
     static let explanation = "VI:MP only  ·  Single-player mods and voice off  ·  Press Return or A on the game’s start screen."
-    static let root = Places.home.appendingPathComponent("Library/Application Support/Ethanol/VI-MP")
+    static let root = Portable.mp
     private static var current: CommunitySession?
 
     static func open(_ server: CommunityServer) {
