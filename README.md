@@ -1,5 +1,17 @@
 # Ethanol for Mac
 
+## Ethanol Integrated 2.4.2 · New Mac preview
+
+[**Download the integrated Mac app**](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.2) · [Setup and controls](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.2/docs/setup.md) · [Source and credits](https://github.com/leonardstalmach-eng/Ethanol/tree/v2.4.2)
+
+The Apple silicon app includes a modified VODKA 0.9.0 engine, offline file viewer and community server browsers. No separate Vodka installation is needed. For play, bring your own game files, Scarlett executable and Apple Game Porting Toolkit 3.0 image. Setup prepares Wine. The app targets macOS 14+ and requires Rosetta for play.
+
+Story Quick Resume keeps one live game in memory. Save before quitting. FasterMP browsing works, but the client timed out before joining on the test M5. This preview is ad hoc signed and unnotarized. [Review the limitations](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.2/docs/review.md) before installing.
+
+## Alternative WinMac 2.5.1 preview
+
+The instructions below cover the separate WinMac preview on this branch. Its version number follows a different release series.
+
 Drop your GTA VI folder and Scarlett into Setup. Story and experimental VI:MP Online now share one verified WinMac download on compatible Apple silicon Macs. The file viewer works offline.
 
 **[Download 2.5.1 for Mac](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.5.1)** · [Setup guide](docs/setup.md) · [M5 performance](docs/performance.md) · [Technical guide](docs/architecture.md) · [Privacy and limitations](docs/review.md)
@@ -8,7 +20,7 @@ Drop your GTA VI folder and Scarlett into Setup. Story and experimental VI:MP On
 
 *Launcher preview with sample session data. The measured results are below.*
 
-## First launch
+## First launch with WinMac
 
 Download **Ethanol-Mac.zip** for Apple silicon and macOS 14+. Expand it in a new folder and open **Ethanol.app**. The ZIP includes Python. This preview is ad hoc signed and has no Apple notarization. Read [Before you run Ethanol](docs/review.md) first.
 
@@ -20,7 +32,7 @@ Download **Ethanol-Mac.zip** for Apple silicon and macOS 14+. Expand it in a new
 Click **Copy AI prompt** in any tab for a checklist of the remaining steps. See the [illustrated setup guide](docs/setup.md) for all selections, controls and troubleshooting.
 
 > [!IMPORTANT]
-> WinMac comes directly from its developer. Apple handles toolkit downloads, sign-in and approvals. The ZIP contains no game, engine, shaders, user profiles or VI:MP binaries. Existing engine selections stay in place until you change them.
+> WinMac comes directly from its developer. Apple handles toolkit downloads, sign-in and approvals. The WinMac preview ZIP contains no game, engine, shaders, user profiles or VI:MP binaries. Existing engine selections stay in place until you change them.
 
 ## What you can do
 
