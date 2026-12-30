@@ -2,9 +2,11 @@
 
 **Start with Window mode and keep the game in front.** On one M5 MacBook Pro, Online averaged **28.25 FPS on foot** near spawn and **21.8 FPS while driving** in a separate, much shorter test. Neither test established a steady 30 FPS.
 
-These measurements are from earlier local engine and client tests. The 2.3.9 review ZIP has not been benchmarked in game. The results below come from 30 December 2026 on a MacBook Pro with a 10-core M5 GPU and 32 GB of unified memory. All tests shown used MetalFX with frame generation off.
+These tests ran on 22 and 30 December 2026 on a MacBook Pro with a 10-core M5 GPU and 32 GB of unified memory. They used earlier local engine and client builds. The review ZIP has not been benchmarked in game. **FPS here counts frames rendered by the game.** Generated frames are excluded.
 
 ## Choosing a Story preset
+
+These three presets ran on 30 December with MetalFX and frame generation off. Render scale sets the size of the picture before upscaling. The engine reported 864 × 480 input at 720p and 67%, and 960 × 544 at 1080p and 50%.
 
 | Preset | Output | Render scale | People and traffic | Standing FPS | Sprinting FPS | Sprint low FPS |
 |---|---:|---:|---:|---:|---:|---:|
@@ -16,9 +18,46 @@ These measurements are from earlier local engine and client tests. The 2.3.9 rev
 
 Each preset ran twice in a window with the same daytime save, menu enabled and camera turns during the sprint. NORMAL used a two-frame queue limit. Both SPRINT and BOOST were tested before that change, so the results cannot isolate its effect. Other preset figures in the launcher date from 22 December 2026.
 
+## What 2× frame generation changes
+
+In Story, try **FLUID** for smoother camera motion. For a more direct response when steering or aiming, start with **NORMAL**. To compare them on your Mac, use the same route, window size, population and upscaler. Set **Frame generation** to **Off** for one run and **2×** for the next.
+
+Upscaling fills in pixels within a frame. The tested engine used FSR frame generation with either MetalFX or FSR upscaling. It inserts an extra image between rendered frames without a new game update. This can add a slight delay. Switching upscaling off also disables generation.
+
+The preset list labels the projected output **est.** It doubles the rendered rate and rounds. For FLUID that gives an estimated **59 FPS** standing and **53 FPS** sprinting. The estimates assume generation stayed active and every frame reached the display. They can overstate the result if the engine lacks its generation component or upscaling falls back. These tests did not measure the display’s actual output or input latency.
+
+### Matching Story presets · 22 December 2026
+
+Both presets used **720p, MetalFX at 67%, 50% people and 50% traffic**. Each row averages two runs from the same test series. The low is the lowest reported sprint sample across both runs.
+
+| Preset | Generation | Standing FPS | Sprinting FPS | Sprint low FPS |
+|---|---|---:|---:|---:|
+| NORMAL | Off | 30.8 | 28.3 | 26.0 |
+| FLUID | 2× | 29.7 | 26.7 | 23.2 |
+
+FLUID averaged **1.6 fewer rendered FPS** while sprinting. Repeat runs on this Mac could differ by 1–3 FPS, so the cost can vary. The launcher still lists this FLUID result alongside a newer NORMAL measurement. Use the same-day pair above for comparison.
+
+### Other on/off checks · 22 December 2026
+
+A separate series compared upscalers at 720p and 67% scale on the city sprint. A 1080p test measured the same stationary view at noon. Each cell shows the two readings or the reported range in rendered FPS.
+
+| Scene | Upscaler | Off | 2× |
+|---|---|---:|---:|
+| 720p sprint | MetalFX 67% | 28.9, 30.0 | 30.2, 29.3 |
+| 720p sprint | FSR 67% | 30.9, 28.5 | 29.1, 29.2 |
+| 1080p standing | FSR 50% | 27.9–28.9 | 25.4–26.9 |
+
+The 720p differences were small relative to run variation. At 1080p the GPU had less headroom and the 2× readings were lower. The notes do not record density separately for every run. The tester also saw grain on cloth and moving edges with FSR upscaling and preferred MetalFX. That observation concerns the upscaler. The tests did not isolate visual artifacts caused by frame generation.
+
+### Earlier 1080p configuration · 30 December 2026
+
+With **1080p, FSR at 67%, 2× generation and both densities at 50%**, two runs averaged **18.4 FPS standing** and **17.7 FPS sprinting**. The slowest sprint interval averaged 17.1 FPS. The sprint covered 1,370 rendered frames in 77.31 seconds. P95 frame times ranged from 60.9 to 71.8 ms, so none of the 15 intervals met the 33.33 ms target.
+
+There was no matching run with generation off at this scale. BOOST changes the upscaler, scale and street density as well as generation. The difference between those results cannot tell you the cost of 2× alone.
+
 ## Online
 
-All Online runs used 720p output, 67% render scale, default population and a 30 FPS cap. The Story menu was off.
+All Online runs on 30 December used 720p output, MetalFX at 67% render scale, default population and a 30 FPS cap. Online keeps frame generation and the Story menu off, even with FLUID selected.
 
 | Test | Time measured | Average FPS | Lowest interval FPS | P95 frame time |
 |---|---:|---:|---:|---:|
@@ -32,6 +71,8 @@ All Online runs used 720p output, 67% render scale, default population and a 30 
 
 ## Reading the numbers
 
-Average FPS divides total rendered frames by elapsed time across complete intervals of roughly five seconds. The low is the slowest interval average. Online intervals had to start and end after confirmed spawn with more than 3,000 draw calls at both ends.
+The **30 December** results divide total rendered frames by elapsed time across complete intervals of roughly five seconds. The low is the slowest interval average. Story measurements exclude loading and the transition into the sprint. Online intervals had to start and end after confirmed spawn with more than 3,000 draw calls at both ends.
+
+The **22 December** figures use the earlier sampling method. The FPS reading covered about one second in five, so those numbers can miss brief slowdowns. Compare results within each series.
 
 P95 is the time within which 95% of frames finished. The table shows the range across intervals. A frame at 30 FPS has **33.33 ms** available, so an average near 30 can still hide noticeable pauses.

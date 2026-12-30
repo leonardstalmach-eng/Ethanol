@@ -35,7 +35,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func openFiles() {
         if let files { files.reveal(); return }
         if Portable.enabled {
-            guard testing || (Portable.hasPython && Portable.canBrowse) else { openSetup(); return }
+            guard testing || (Portable.hasPython && Portable.canBrowse) else {
+                MainActor.assumeIsolated { setup.show(white: choices.white, filesOnly: true) }
+                return
+            }
             Portable.publish()
         }
         let viewer = StudioWindow()
@@ -74,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if choices.key == key { choices.store.ran(key, fps: s.fps, minutes: s.minutes) }
         }
         // Closed during a game, the app stays only for the menu over it.
-        ends = game.$phase.sink { [weak self] _ in DispatchQueue.main.async { if let self, self.files == nil, !self.game.busy, !self.window.isVisible, !self.window.isMiniaturized { NSApp.terminate(nil) } } }
+        ends = game.$phase.sink { [weak self] _ in DispatchQueue.main.async { if let self, self.files == nil, !self.game.busy, !self.window.isVisible, !self.window.isMiniaturized, !self.setup.presented { NSApp.terminate(nil) } } }
         window = NSWindow(contentRect: NSRect(origin: .zero, size: Main.size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "Ethanol · GTA VI for Mac"
         window.titleVisibility = .hidden
@@ -90,18 +93,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.center()
         window.setFrameAutosaveName("Ethanol")
         window.setContentSize(Main.size)
+        let welcome = Portable.enabled && (CommandLine.arguments.contains("--setup-picture") ||
+             (!Portable.ready && !testing && !CommandLine.arguments.contains("--directory-test") &&
+              !CommandLine.arguments.contains("--files") && !CommandLine.arguments.contains("--online") &&
+              !UserDefaults.standard.bool(forKey: "dismissedWelcome")))
         if testing {
             window.ignoresMouseEvents = true
             window.alphaValue = 0.02
             window.orderBack(nil)
         } else {
-            window.makeKeyAndOrderFront(nil)
+            if !welcome { window.makeKeyAndOrderFront(nil) }
             NSApp.activate(ignoringOtherApps: true)
         }
-        if Portable.enabled && (CommandLine.arguments.contains("--setup-picture") ||
-            (!Portable.ready && !testing && !CommandLine.arguments.contains("--directory-test") && !CommandLine.arguments.contains("--files"))) {
-            openSetup()
-        }
+        if welcome { MainActor.assumeIsolated { setup.show(white: choices.white, resume: true) } }
         if CommandLine.arguments.contains("--online") || CommandLine.arguments.contains("--directory-test") { openOnline() }
         if testing || CommandLine.arguments.contains("--files") {
             openFiles()

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the client in a new directory. No downloads or changes to installed apps.
+# Build the client in a new directory. The default build is offline and leaves installed apps in place.
 set -euo pipefail
 cd "$(dirname "$0")"
 umask 022
@@ -34,6 +34,9 @@ done
 iconutil -c icns "$work/icon.iconset" -o "$res/AppIcon.icns"
 cp Info.plist "$app/Contents/"
 plutil -lint "$app/Contents/Info.plist"
+if [[ "${ETHANOL_BUNDLE_PYTHON:-0}" == 1 ]]; then
+    bash bundle-python.sh "$app"
+fi
 codesign --force -s - "$app"
 codesign --verify --deep --strict "$app"
 echo "Built $app"

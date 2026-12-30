@@ -6,7 +6,9 @@ app="${1:-build/Ethanol.app}"
 bin="$app/Contents/MacOS/Ethanol"
 codesign --verify --deep --strict "$app"
 test -x "$bin"
+bundled="$app/Contents/Resources/Python/bin/python3.12"
 python="${PYTHON:-python3}"
+if [[ -x "$bundled" ]]; then python="$bundled"; fi
 "$python" -IB -c 'import sys; assert (3,12) <= sys.version_info < (3,15), "Use Python 3.12, 3.13 or 3.14"'
 PYTHONPATH="$PWD/viewer" "$python" -B -m unittest discover -s tests
 home="$(mktemp -d)"

@@ -96,10 +96,6 @@ enum Checks {
         check(Portable.executable(gameExe) && !Portable.executable(fixture.appendingPathComponent("data.rpf")) &&
               Portable.resolve(dir)?.path == fixture.path && !Portable.missing(fixture).isEmpty,
               "Portable setup recognizes the App folder and allows partial browsing only")
-        let incomplete = SetupPrompt.standalone(folder: nil, game: nil, runtime: false, image: false,
-                                               clients: false, profile: false, wantsOnline: false, python: false, engine: false)
-        check(incomplete.contains("Python 3.12") && incomplete.contains("Engine folder") &&
-              incomplete.contains("Browse files"), "prompt explains prerequisites and independent browsing")
         check(Portable.engineProblem(fixture) != nil, "game folder alone cannot act as an engine")
         for file in Portable.engineFiles + ["ethanol/runtime/shader-replace/fixture"] {
             let item = dir.appendingPathComponent("Test Engine").appendingPathComponent(file)
@@ -107,26 +103,73 @@ enum Checks {
             try? Data("placeholder".utf8).write(to: item)
         }
         check(Portable.engineProblem(dir.appendingPathComponent("Test Engine")) == nil, "portable engine layout accepted")
-        let fresh = SetupPrompt.standalone(folder: nil, game: nil, runtime: false, image: false,
-                                           clients: false, profile: false, wantsOnline: false)
-        check(fresh.contains(Portable.exeName) && fresh.contains("Get from Apple") &&
-              fresh.contains("Online is optional") && !fresh.contains("Use Download"),
-              "AI setup prompt covers fresh installs and leaves Online optional")
-        let partial = SetupPrompt.standalone(folder: fixture, game: gameExe, runtime: false, image: true,
-                                             clients: false, profile: false, wantsOnline: true)
-        check(partial.contains("shaders.rpf") && !partial.contains("data.rpf") &&
-              !partial.contains(Portable.exeName) && !partial.contains("Get from Apple") &&
-              partial.contains("Use Download") && !partial.contains(fixture.path) && !partial.contains(dir.lastPathComponent),
-              "AI setup prompt lists only missing archives, uses an existing DMG and omits local paths")
+        var setup = SetupState()
+        check(SetupMode.allCases.allSatisfy { setup.next($0) == .python }, "Python fallback is shown only when needed")
+        setup.python = true
+        check(setup.steps(.files) == [.folder] && setup.next(.files) == .folder, "Files needs only a folder")
+        setup.folder = true
+        check(setup.next(.files) == .finish && setup.next(.story) == .folder, "partial archives are enough to browse")
+        setup.complete = true
+        check(setup.next(.story) == .exe, "Scarlett requested when missing")
+        setup.exe = true
+        check(setup.next(.story) == .engine, "found Scarlett skips a step")
+        setup.engine = true
+        check(setup.next(.online) == .runtime, "engine alone does not satisfy runtime")
+        setup.runtime = true
+        check(setup.next(.story) == .finish && setup.next(.online) == .runtime, "Story remains usable without the Online profile")
+        setup.profile = true
+        check(setup.next(.online) == .clients, "Online client install follows the separate profile")
+        setup.clients = true
+        check(SetupMode.allCases.allSatisfy { setup.next($0) == .finish }, "complete setup offers an explicit finish action")
+        let engineFixture = dir.appendingPathComponent("Test Engine")
+        check(EngineImport.resolve(engineFixture)?.path == engineFixture.path && EngineImport.resolve(fixture) == nil,
+              "only the portable layout is accepted as an engine")
+        for version in [9, 12] {
+            try? fm.copyItem(at: engineFixture, to: dir.appendingPathComponent("Engine-" + String(version)))
+        }
+        check(EngineImport.suggested(in: dir)?.lastPathComponent == "Engine-12", "suggest the newest complete prior engine")
+        let fresh = SetupPrompt.standalone(folder: nil, engine: false)
+        check(fresh.contains("→ Story") && fresh.contains("Choose folder") && fresh.contains(Portable.exeName) &&
+              fresh.contains("Use existing") && fresh.contains("Choose engine") && fresh.contains("older Ethanol.app") &&
+              fresh.contains("Get from Apple") && fresh.contains("Choose DMG") && fresh.contains("Microsoft Windows SDK") &&
+              fresh.contains("Open launcher") && !fresh.contains("Online") && !fresh.contains("Python"),
+              "fresh Story prompt covers the folder, trusted engine and runtime without optional downloads")
+        let emptyFiles = SetupPrompt.standalone(folder: dir.appendingPathComponent("private-drive"),
+                                                python: false, filesOnly: true)
+        check(emptyFiles.contains("→ Files") && emptyFiles.contains("Reconnect") && emptyFiles.contains("Choose folder") &&
+              emptyFiles.contains("Python 3.12") && !emptyFiles.contains("private-drive"),
+              "Files prompt covers a disconnected drive and missing Python without naming the drive")
+        let files = SetupPrompt.standalone(folder: fixture, wantsOnline: true, engine: false, filesOnly: true)
+        check(files.contains("Browse files") && !files.contains("Choose folder") &&
+              ["Online", "Scarlett", "engine", "Install", ".rpf", "Download"].allSatisfy { !files.contains($0) },
+              "Files mode needs only one archive and skips all play requirements")
+        let partial = SetupPrompt.standalone(folder: fixture, game: gameExe, image: true, wantsOnline: true)
+        check(partial.contains("→ Online") && partial.contains("shaders.rpf") && !partial.contains("data.rpf") &&
+              !partial.contains(Portable.exeName) && !partial.contains("Get from Apple") && !partial.contains("Choose DMG") &&
+              partial.contains("selected Game Porting Toolkit") && partial.contains("Download") && partial.contains("Open Online"),
+              "Online prompt names only missing archives and reuses an existing executable and disk image")
         for file in Portable.missing(fixture) { try? Data("RPF9".utf8).write(to: fixture.appendingPathComponent(file)) }
-        let ready = SetupPrompt.standalone(folder: fixture, game: gameExe, runtime: true, image: false,
-                                          clients: true, profile: true, wantsOnline: true)
-        check(!ready.contains("Get from Apple") && !ready.contains("Use Download") && !ready.contains(".rpf") &&
-              ready.contains("server list") && ready.contains("Stop before launching"),
-              "ready installations only need verification")
+        let ready = SetupPrompt.standalone(folder: fixture, game: gameExe, runtime: true,
+                                           clients: true, profile: true, wantsOnline: true)
+        check(ready.contains("server list") && ready.contains("Auto") && ready.contains("Open Online") &&
+              ["Install", "Download", "Choose engine", ".rpf", "Open launcher"].allSatisfy { !ready.contains($0) },
+              "ready Online prompt finishes at the server list without installing anything")
+        let storyReady = SetupPrompt.standalone(folder: fixture, game: gameExe, runtime: true)
+        check(storyReady.contains("Open launcher") && storyReady.contains("Play is available") &&
+              ["Online", "Download", "Install", ".rpf", "engine", "Scarlett"].allSatisfy { !storyReady.contains($0) },
+              "ready Story prompt stops at Play and skips completed steps")
+        let noProfile = SetupPrompt.standalone(folder: fixture, game: gameExe, runtime: true, wantsOnline: true)
+        check(noProfile.contains("Online profile is missing") && noProfile.contains("without resetting Story") &&
+              !noProfile.contains("Open Online") && !noProfile.contains("Download"),
+              "a missing Online profile stops setup without disturbing Story")
         let local = SetupPrompt.local(engineFound: false)
         check(local.contains("engine folder") && local.contains("immediately launches") &&
               !SetupPrompt.local(engineFound: true).contains("Choose Folder"), "local prompt handles the separate engine picker")
+        let prompts = [fresh, emptyFiles, files, partial, ready, storyReady, noProfile, local]
+        check(prompts.allSatisfy { text in
+            text.contains("Never launch the game or join a server") && text.contains("approvals to me") &&
+            !text.contains(dir.lastPathComponent) && !text.contains(fixture.path) && !text.contains(gameExe.path)
+        }, "every prompt protects approvals, omits personal paths and stops before starting a game")
         let clipboard = NSPasteboard.withUniqueName()
         check(SetupPrompt.copy(fresh, to: clipboard) && clipboard.string(forType: .string) == fresh &&
               SetupPrompt.copy(ready, to: clipboard) && clipboard.string(forType: .string) == ready,

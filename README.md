@@ -2,7 +2,7 @@
 
 Launch GTA VI with a compatible local engine, inspect your files and browse VI:MP servers from one Apple silicon app.
 
-**[Download the Mac review build](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.3.9)** · [Setup guide](docs/setup.md) · [M5 performance](docs/performance.md) · [Build from source](#build-from-source)
+**[Download the Mac review build](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.0)** · [Setup guide](docs/setup.md) · [M5 performance](docs/performance.md) · [Technical guide](docs/architecture.md) · [Review notes](docs/review.md)
 
 <img src="docs/images/launcher.png" width="840" alt="Ethanol in dark mode with the Normal preset, 720p output, MetalFX at 67 percent and frame generation off">
 
@@ -10,12 +10,13 @@ Launch GTA VI with a compatible local engine, inspect your files and browse VI:M
 
 ## First launch
 
-1. On an **Apple silicon Mac with macOS 14 or later**, expand `Ethanol-Mac.zip` into a new folder. Install [Python 3.12–3.14](https://www.python.org/downloads/macos/) if needed. The review app is ad hoc signed and has no Apple notarization.
-2. Open **Ethanol → File → Setup** (⌘,). Choose the folder containing your `.rpf` archives. Select **Browse files** to try the read-only viewer now.
-3. For **Story**, connect your Scarlett executable and your own trusted, writable **Ethanol Engine** folder. Use **Get from Apple** or **Choose DMG** to set up the Mac runtime. Follow the [five setup steps](docs/setup.md#connect-your-files) for exact file names and prompts.
-4. For **Online**, select **Download** in Setup. Ethanol verifies VI:MP Stable and Beta and the Mac menu helper. Open **Online**, leave the client on **Auto**, choose a compatible server and review your public name before joining.
+Download **Ethanol-Mac.zip** for Apple silicon and macOS 14+. Expand it in a new folder and open **Ethanol.app**. The ZIP includes Python. This preview is ad hoc signed and has no Apple notarization. Read [Before you run Ethanol](docs/review.md) first.
 
-You can also click **Copy AI prompt** in Setup. Paste the checklist into an assistant you trust to walk through the steps that remain.
+1. Choose **Files** to browse offline. Drop a folder with `.rpf` archives onto Setup and select **Browse files**.
+2. Choose **Story** to play. Ethanol looks for Scarlett and suggests a prior engine when available. Confirm your trusted engine, then follow the Mac runtime step. **Open launcher** leaves starting the game to you.
+3. Choose **Online** to add VI:MP. Download the optional clients and Mac helper, open the directory and select a compatible community server. Confirm your public name before joining.
+
+Click **Copy AI prompt** in any tab for a checklist of the remaining steps. See the [illustrated setup guide](docs/setup.md) for all selections, controls and troubleshooting.
 
 > [!IMPORTANT]
 > This is a client-only release. Playing requires both your own game and a separate, compatible Ethanol Engine. The client cannot create the engine from a game folder or Apple’s toolkit. The app and source tree exclude the game, engine, shaders, saves, profiles, media, caches and third-party client binaries.
@@ -36,13 +37,24 @@ We measured these runs on a 10-core GPU M5 MacBook Pro with 32 GB of unified mem
 |---|---:|---|
 | Story · NORMAL | 28.1 standing, 25.3 sprinting | 50% people and traffic |
 | Online · on foot | 28.25 | 111.9 seconds near spawn in a populated session |
-| Online · driving | 21.8 | 20.57 seconds in a local, single-player server test at full density |
+| Online · driving | 21.8 | 20.57 seconds in a locally hosted server test with one player at full density |
 
 **30 FPS is the target.** The short driving test does not establish a steady 30 FPS in busy public sessions. The [full measurements](docs/performance.md) explain the sample sizes, frame times and differences between runs. They predate this review package.
 
+### Frame generation in Story
+
+A separate matched test on 22 December used the same 720p output, MetalFX at 67% and 50% population for both presets.
+
+| Setting | Standing, rendered FPS | Sprinting, rendered FPS | Slowest sprint interval |
+|---|---:|---:|---:|
+| NORMAL · Off | 30.8 | 28.3 | 26.0 |
+| FLUID · 2× | 29.7 | 26.7 | 23.2 |
+
+At 26.7 rendered FPS, one additional frame per rendered frame would give roughly **53 FPS of displayed motion**. This is a calculated estimate. We did not measure actual display output or input latency. Online keeps generation off. The [detailed tests](docs/performance.md) also compare FSR, MetalFX and 1080p runs.
+
 ## Build from source
 
-Use a logged-in Apple silicon Mac with Xcode Command Line Tools and one of the [supported Python installations](docs/setup.md#install-the-client). Clone the repository, then run these commands from its root.
+Use a logged-in Apple silicon Mac with Xcode Command Line Tools and Python 3.12–3.14 installed in the standard python.org framework or a versioned Apple silicon Homebrew location. Clone the repository, then run these commands from its root.
 
 ```bash
 ./build.sh
@@ -50,7 +62,7 @@ Use a logged-in Apple silicon Mac with Xcode Command Line Tools and one of the [
 open build/Ethanol.app
 ```
 
-The build produces `build/Ethanol.app` and leaves installed apps alone. For another build, use a fresh folder with `./build.sh build/second` and `./check.sh build/second/Ethanol.app`. Set `PYTHON` for the test runner if your shell’s `python3` points to an older version.
+The default source build uses a separate Python installation. To create a self-contained client like the ZIP, follow [the bundled Python build](docs/python-runtime.md). The build produces `build/Ethanol.app` and leaves installed apps alone. For another build, use a fresh folder with `./build.sh build/second` and `./check.sh build/second/Ethanol.app`. Set `PYTHON` for the test runner if your shell’s `python3` points to an older version.
 
 The checks exercise the launcher, setup, downloads with test data, server selection and two complete trips through Game Files. They use synthetic files and require no game or network connection. They do not measure gameplay or join a server.
 
@@ -58,6 +70,9 @@ The checks exercise the launcher, setup, downloads with test data, server select
 
 * [Setup, controls, storage and troubleshooting](docs/setup.md)
 * [Performance and test conditions](docs/performance.md)
+* [Architecture, viewer API, runtime checks, Online version routing and log locations](docs/architecture.md)
+* [Network activity, privacy, server risks and limitations](docs/review.md)
+* [Bundled Python version, digest and dependency notices](docs/python-runtime.md)
 * [GPL-3.0 licence](LICENSE) and [third-party credits](THIRD_PARTY.md)
 
 Ethanol is an independent community client. Keep game data, personal logs and player information out of bug reports.

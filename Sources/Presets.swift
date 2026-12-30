@@ -202,12 +202,13 @@ private struct PresetRow: View {
             Text(v.map { String(Int($0.rounded())) } ?? "-").font(.system(size: 14, weight: .semibold, design: .monospaced)).foregroundStyle(ink.opacity(v == nil ? 0.35 : 1))
             if let below { Text(below).font(.system(size: 10, design: .monospaced)).foregroundStyle(ink.opacity(0.6)) }
         }.monospacedDigit().lineLimit(1).frame(width: PresetList.column, alignment: .trailing)
+            .help(doubled ? "The upper figure is rendered FPS. The lower estimate assumes one generated image per rendered frame." : "Rendered frames per second")
     }
     private var spoken: String {
         let parts = [speed.map { "\(Int($0.sprinting.rounded())) frames per second sprinting, \(Int($0.standing.rounded())) standing" }, run.map { "\(Int($0.fps.rounded())) in your last run" }].compactMap { $0 }
         return parts.isEmpty ? "Not measured" : parts.joined(separator: ", ")
     }
-    private func shown(_ v: Double?) -> String? { doubled ? v.map { "\(Int(($0 * 2).rounded())) shown" } : nil }
+    private func estimated(_ v: Double?) -> String? { doubled ? v.map { "\(Int(($0 * 2).rounded())) est." } : nil }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -219,9 +220,9 @@ private struct PresetRow: View {
                         Text(line).font(.system(size: 10, design: .monospaced)).foregroundStyle(ink.opacity(0.6)).minimumScaleFactor(0.8)  // people and cars apart make a long line
                     }.lineLimit(1)
                     Spacer(minLength: 8)
-                    number(speed?.standing, shown(speed?.standing))
-                    number(speed?.sprinting, shown(speed?.sprinting) ?? speed.map { "low \(Int($0.lowest.rounded()))" })
-                    number(run?.fps, shown(run?.fps) ?? run.map { "\($0.minutes) min" })
+                    number(speed?.standing, estimated(speed?.standing))
+                    number(speed?.sprinting, estimated(speed?.sprinting) ?? speed.map { "low \(Int($0.lowest.rounded()))" })
+                    number(run?.fps, estimated(run?.fps) ?? run.map { "\($0.minutes) min" })
                 }.padding(.leading, 12).contentShape(Rectangle())
             }.buttonStyle(Press())
                 .accessibilityLabel("\(name). \(about). \(line)").accessibilityAddTraits(chosen ? .isSelected : [])

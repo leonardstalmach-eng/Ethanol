@@ -4,70 +4,72 @@ import SwiftUI
 /// The clipboard is a handoff to an assistant the player chooses. Describe
 /// checks with fixed phrases and known archive names, never paths or logs.
 enum SetupPrompt {
-    private static let opening = """
-    Help me finish setting up Ethanol for GTA VI on my Apple silicon Mac. If you have Mac access, do the work in Ethanol and verify the result. Otherwise guide me one step at a time. Check the current screen first and skip anything already complete.
-    """
     private static let limits = """
-    Use only my existing game files. Keep them on my drive. Preserve my apps, saves, settings, mods and caches. Leave sign-in, license agreements and system approvals to me, then continue when I’m done. Stop before launching the game or joining a server. Tell me what you verified and any exact step still blocked.
+    Keep my files local and intact. Leave sign-in, licenses and approvals to me. Never launch the game or join a server. Report any blocked step without private details.
     """
 
     static func local(engineFound: Bool) -> String {
-        let engine = engineFound ? "Ethanol detected its engine folder." :
-            "The engine folder is missing. Help me locate my existing Ethanol engine. Choose Folder expects the engine folder and immediately launches the game, so leave that selection to me."
-        return """
-        \(opening)
-
-        This is the local edition with Logs in the toolbar. \(engine) Check the launcher and open Game Files to verify the archive list, then return to the launcher. If I need to connect a new game folder, help me open the standalone Mac edition with File → Setup. Keep both editions.
-
-        \(limits)
-        """
+        let task = engineFound ? "Check that Game Files lists my archives, then return to the launcher." :
+            "Help me locate my existing engine folder. Leave Choose Folder to me because it immediately launches the game."
+        return "Help me check the local edition of Ethanol on my Mac. \(task)\n\(limits)"
     }
 
-    static func standalone(folder: URL?, game: URL?, runtime: Bool, image: Bool,
-                           clients: Bool, profile: Bool, wantsOnline: Bool, python: Bool = true, engine: Bool = true) -> String {
-        let missing = folder.map(Portable.missing) ?? Portable.required
-        let validExe = game.map(Portable.executable) == true
-        var steps = [opening, "Open Ethanol → File → Setup (⌘,)."]
+    static func standalone(folder: URL?, game: URL? = nil, runtime: Bool = false, image: Bool = false,
+                           clients: Bool = false, profile: Bool = false, wantsOnline: Bool = false,
+                           python: Bool = true, engine: Bool = true, filesOnly: Bool = false) -> String {
+        let mode = filesOnly ? "Files" : wantsOnline ? "Online" : "Story"
+        var steps = [
+            "Help me finish Ethanol setup on my Mac. Open File → Setup (⌘,) → \(mode). Complete each remaining step or guide me through it.",
+            limits
+        ]
         if !python {
-            steps.append("Help me install Python 3.12, 3.13 or 3.14 from python.org in its standard location. Reopen Ethanol.")
+            steps.append("Python is missing. Check the bundled copy or use Python 3.12–3.14 for a source build, then reopen Ethanol.")
         }
-        if folder == nil {
-            steps.append("Choose my extracted GTA VI folder containing the .rpf files, or its parent if the archives are in App. If unsure which folder is mine, ask me to point it out.")
-        } else if !missing.isEmpty {
-            steps.append("The linked folder is missing readable archives (\(missing.joined(separator: ", "))). Help me reconnect the drive or choose my complete game folder. Browsing alone doesn’t confirm play readiness.")
+        if let folder, Portable.archives(folder) {
+            if !filesOnly {
+                let missing = Portable.missing(folder)
+                if !missing.isEmpty {
+                    steps.append("Choose my complete game folder. Missing archives include \(missing.joined(separator: ", ")).")
+                }
+            }
+        } else {
+            if folder != nil { steps.append("Reconnect the game drive.") }
+            steps.append("Drop my GTA VI folder with .rpf files onto Setup or use Choose folder.")
         }
-        if !validExe {
-            steps.append("Check Scarlett executable after the folder is linked. If it wasn’t detected, choose my existing \(Portable.exeName).")
+        if filesOnly {
+            steps.append("Select Browse files. Stop when my archives appear.")
+            return steps.joined(separator: "\n")
+        }
+        if game.map(Portable.executable) != true {
+            steps.append("If Scarlett isn’t detected, choose my existing \(Portable.exeName).")
         }
         if !engine {
-            steps.append("Help me choose my existing trusted, writable Ethanol Engine folder. If I don’t have it, skip runtime and Online installation, verify Browse files and explain that play needs a separate engine. Do not fetch an engine for me.")
+            steps.append("Use only my trusted engine. Select Use existing if offered, or Choose engine to select a writable Engine folder or import from an older Ethanol.app. If unavailable, stop without downloading an engine.")
         }
         if !runtime {
-            let source = image ? "Confirm the selected disk image is Apple’s Game Porting Toolkit 3.0." :
-                "Use Choose DMG if I already have Apple’s Game Porting Toolkit 3.0. Otherwise use Get from Apple and save version 3.0 to Downloads."
-            steps.append("Allow 3 GB free for the Mac runtime. \(source) Let me review the Microsoft Windows SDK license and Apple prompts. Use Install once approved and wait for Installed. Keep the disk images mounted while setup runs.")
+            let source = image ? "Check the selected Game Porting Toolkit 3.0 image." :
+                "For Game Porting Toolkit 3.0, use Choose DMG or Get from Apple."
+            steps.append("\(source) Allow 3 GB free. After I accept the Microsoft Windows SDK license, choose Install if needed.")
         }
-        if wantsOnline {
-            if !clients {
-                steps.append("I also want Online. Use Download in the Online row to install VI:MP Stable and Beta. Wait for verification.")
-            }
-            if runtime && !profile {
-                steps.append("The separate Online profile is missing. If Online returns to Setup, report that problem without resetting the working Story runtime.")
-            }
-            steps.append("Verify that Online opens the server list with Auto selected. Leave single-player mods off for Online.")
+        if !wantsOnline {
+            steps.append("Select Open launcher. Stop when Play is available.")
+        } else if runtime && !profile {
+            steps.append("The Online profile is missing. Stop and report this without resetting Story.")
         } else {
-            steps.append("Online is optional. Skip it unless I ask for it.")
+            if !clients { steps.append("Choose Download for the Online clients and wait for verification.") }
+            steps.append("Select Open Online. Stop at the server list with Auto selected.")
         }
-        steps.append("Confirm Setup says Ready to play or offers Go to launcher. Verify Game Files lists my archives and return to the launcher.")
-        steps.insert(limits, at: 1)
-        return steps.joined(separator: "\n\n")
+        return steps.joined(separator: "\n")
     }
 
-    static func current(image: URL? = nil, wantsOnline: Bool = false) -> String {
+    static func current(image: URL? = nil, wantsOnline: Bool = false, filesOnly: Bool = false) -> String {
         guard Portable.enabled else { return local(engineFound: Places.isLayer(Places.layer)) }
+        if filesOnly {
+            return standalone(folder: Portable.directory, python: Portable.hasPython, filesOnly: true)
+        }
         return standalone(folder: Portable.directory, game: Portable.file, runtime: Portable.hasRuntime,
-                          image: image.map(Portable.nonempty) == true, clients: Portable.onlineFiles,
-                          profile: Portable.hasOnlineProfile, wantsOnline: wantsOnline,
+                          image: image.map(Portable.nonempty) == true, clients: wantsOnline && Portable.onlineFiles,
+                          profile: wantsOnline && Portable.hasOnlineProfile, wantsOnline: wantsOnline,
                           python: Portable.hasPython, engine: Portable.hasEngine)
     }
 

@@ -1,45 +1,59 @@
 # Set up Ethanol for Mac
 
-**Version 2.3.9 · Private review build**
+**Version 2.4.0 · Apple silicon · macOS 14 or later**
 
-Requires an Apple silicon Mac running macOS 14 or later.
+| Choose a tab | What you need | Where you finish |
+|---|---|---|
+| **Files** | A local folder with one or more readable `.rpf` archives | Browse files |
+| **Story** | Your complete game folder, Scarlett executable, compatible Ethanol Engine and Mac runtime | Open launcher |
+| **Online** | Story requirements plus the optional VI:MP download and a separate Online profile | Open Online |
 
-| What you want to do | What you need |
-|---|---|
-| Browse Game Files | Python and step 01 |
-| Play Story | Python and steps 01–04 |
-| Join an Online session | Python and steps 01–05 |
-
-The ZIP contains the Mac client. You supply your own game files and, for play, a compatible Ethanol engine. You can review the file browser without either an engine or the Mac runtime.
+The [review ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.0) includes the viewer’s Python runtime. You can try Files offline. **The game and Ethanol Engine are separate requirements for play.** If you have neither a compatible engine folder nor a previous portable app with one inside, you can still use Files with your own archives.
 
 ## Install the client
 
-1. Download **Ethanol-Mac.zip** from the [review release](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.3.9). Expand the ZIP in Finder. Keep any existing Ethanol app and place the review copy in its own folder.
-2. Install **Python 3.12, 3.13 or 3.14** if needed. Use the default framework installation from [python.org](https://www.python.org/downloads/macos/) or a versioned Homebrew interpreter such as `/opt/homebrew/bin/python3.14`. No additional Python packages are needed.
-3. Open **Ethanol.app**. This build is ad hoc signed and has no Apple notarization. If macOS blocks it, verify the release with the person who shared it before proceeding. Leave system security settings in place.
-4. Open **File → Setup** (⌘,) if Setup is not already visible. You can choose **Finish later** and return here between sessions.
+1. Download **Ethanol-Mac.zip** from the release. GitHub’s “Source code” archives are for developers. To check the download, save **SHA256SUMS.txt** beside the ZIP and run `shasum -a 256 -c SHA256SUMS.txt` in that directory. Look for `Ethanol-Mac.zip: OK`.
+2. Expand the ZIP with Finder. Place **Ethanol.app** in a new folder. Keep older copies, especially if you plan to import their engine. Quit any other running Ethanol client before changing shared setup files.
+3. Open the app. This private preview is ad hoc signed and has no Apple notarization. If macOS blocks it, check the [review notes](review.md) and [Apple’s guidance](https://support.apple.com/en-us/102445). Leave system protections enabled. You can also [build from source](../README.md#build-from-source).
+4. Choose **Story**, **Online** or **Files**. Ethanol skips completed steps. Click any step above the central panel to review it or change a selection. **Finish later** returns to the launcher. **File → Setup** (⌘,) reopens it.
 
-<img src="images/setup.png" width="600" alt="Five steps in Ethanol Setup, with Copy AI prompt above the folder picker">
+<img src="images/setup.png" width="600" alt="The first Story step accepts a dropped folder or a selection in Finder">
 
-**Want help with setup?** Click **Copy AI prompt** and paste the checklist into an assistant that can use your Mac. To include multiplayer instructions, open **Online** first and copy the prompt from the Setup window it opens. The prompt describes missing steps without copying your paths, logs or account details.
+**Want guided setup?** Choose the tab you want, click **Copy AI prompt** and paste the checklist into an assistant you trust. It lists remaining steps, keeps paths and account details out of the text, and leaves approvals and starting the game to you. Copying sends nothing by itself.
 
 ## Connect your files
 
-### 01 · GTA VI folder
+### 1. Game folder
 
-Click **Choose** and select the extracted folder containing the `.rpf` archives. If they are inside a folder named `App`, selecting its parent also works. Keep the drive connected.
+Drop the folder containing your `.rpf` files on the central panel or click **Choose folder**. You can also select the parent of the `App` folder, or drop an individual `.rpf` to connect its containing folder. Keep the drive connected. Select a dedicated game folder because the viewer lists other files inside it too.
 
-**Browse files** becomes available with one readable archive. Select a file to see its size, public RPF9 header fields or a supported preview. The browser can preview supported text, image, audio and video files stored outside archives. It does not unpack archives. Browsing runs locally and leaves your files unchanged. Use ⌘F to search and ⌘1 to return to the launcher.
+For **Files**, select **Browse files**. The browser reads the directory and public RPF9 header fields. It previews supported loose text, images, audio and video. Archive contents stay packed. Press ⌘F to search and ⌘1 to return. You can stop here.
 
-### 02 · Scarlett executable
+<details>
+<summary>See Files when a folder is connected</summary>
 
-Setup looks for `game_scarlett_master.exe` beside the archives. If the row has no checkmark, choose that file manually. Play also checks for readable copies of `common.rpf`, `data.rpf`, `audio.rpf`, `levels.rpf`, `shaders.rpf`, `textures.rpf` and `script.rpf`. Passing these checks does not verify the entire game.
+<img src="images/files-ready.png" width="560" alt="Files ready to browse in light mode">
 
-### 03 · Ethanol engine
+</details>
 
-Click **Choose** and select your existing, unpacked portable **Engine** folder. It must be writable. Ethanol runs code from this folder, so use only a copy you trust. Setup has no engine download.
+For **Story** or **Online**, Setup looks for `common.rpf`, `data.rpf`, `audio.rpf`, `levels.rpf`, `shaders.rpf`, `textures.rpf` and `script.rpf`. If it names a missing file, select the complete folder or reconnect its drive. The checks cannot establish whether the game is complete or compatible.
 
-To identify the right folder, look for these items inside it.
+### 2. Scarlett
+
+Ethanol looks for `game_scarlett_master.exe` beside the archives. If this step remains visible, drop your existing executable into Setup or click **Choose Scarlett**. Only use files you trust. Changing folders can clear a previous executable selection.
+
+### 3. Engine
+
+The engine runs the game. The Mac runtime in the next step provides its Windows environment. You need both.
+
+- **Use existing** appears when Setup recognizes a prior engine in your Ethanol library. Review the path before confirming.
+- **Choose engine** accepts a trusted writable Engine folder, its direct parent or a supported older portable Ethanol app. You can also drop the folder or app on the panel.
+- Confirm **Use engine** to connect a folder in place. **Import engine** copies a compatible older app’s embedded engine to a new folder under Application Support and leaves the original intact. The new client ZIP contains no engine to import.
+
+<details>
+<summary>Engine selection and expected folder layout</summary>
+
+<img src="images/engine.png" width="560" alt="The engine step after detecting a game folder and Scarlett">
 
 ```text
 Engine/
@@ -55,20 +69,30 @@ Engine/
   ethanol/menu/mods/                optional Story menu
 ```
 
-Select the folder containing the script. Keep the original structure, native helpers and shader files together. If your engine lacks the optional menu files, set **Menu** to **Off** before playing.
+Keep the engine’s other dependencies together. A recognized layout is only a basic check. Never fill gaps with unrelated binaries. If you lack optional Story menu files, switch **Menu** to **Off** in the launcher.
 
-### 04 · Mac runtime
+</details>
 
-Allow at least **3 GB free** for installation, plus space for your game, engine, shader caches and saves. Close the game first.
+### 4. Runtime
 
-1. Choose **Get from Apple**. Sign in if prompted and save **Game Porting Toolkit 3.0** to Downloads. If you have the original toolkit or its **Evaluation environment for Windows games 3.0** disk image, use **Choose DMG…** instead.
-2. Review the Microsoft Windows SDK license. Tick the agreement only if you accept it. Choose **Install** if installation hasn’t started automatically.
-3. Review any Apple or Rosetta prompts yourself. Keep the disk images mounted while Setup installs D3DMetal 3.0, downloads Wine 11 and the SDK components, and prepares separate Story and Online profiles.
-4. Wait for **Installed** before ejecting the images. For Story, choose **Go to launcher**. If you see **Finish later**, check steps 01–03 again.
+Keep at least **3 GiB free** for installation, plus space for the disk image, game, engine, shader caches and saves. Close the game first.
 
-### 05 · Online (optional)
+1. Choose **Get from Apple**. Sign in if prompted and save **Game Porting Toolkit 3.0** to Downloads. If you already have the original 3.0 disk image or its inner **Evaluation environment for Windows games 3.0** image, use **Choose DMG** or drop the image here.
+2. Review the Microsoft Windows SDK license. Only tick the agreement if you accept it, then choose **Install**.
+3. Review any macOS, Apple licence or Rosetta prompts yourself. Leave the images mounted. Ethanol uses D3DMetal 3.0 from the Apple image, downloads Wine 11 and SDK components and prepares separate Story and Online profiles.
+4. Wait for the next step or **Ready for Story**. Eject the images after the installer finishes. Choose **Open launcher** for Story.
 
-Select **Download** to fetch about **32 MB**. Setup checks both official VI:MP clients and the official Mac menu helper against the file checksums built into this release. **Verify** checks the installation again and fetches missing files. Skip this step for Story.
+<details>
+<summary>See the Mac runtime step</summary>
+
+<img src="images/runtime.png" width="560" alt="The Mac runtime step offers an existing DMG or Apple’s download page">
+
+</details>
+
+### 5. Online
+
+This step appears in **Online**. Select **Download** to fetch about 32 MB from VI:MP. Ethanol checks the Stable and Beta clients and the Mac menu helper against known release checksums. When the checkmark appears, choose **Open Online** to open the server list. To recheck your files, click the Online progress step and select **Verify**. The installer preserves conflicting files and reports the error.
+
 
 ## Play and stop
 
@@ -96,10 +120,10 @@ Online uses the launcher’s picture, resolution and upscaling settings. Voice, 
 
 | Symptom | What to check |
 |---|---|
-| Python missing or Game Files won’t open | Check the Python version and installation location above. Quit and reopen Ethanol. Reconnect the drive and select the folder again. |
-| Browsing works but Play does not | Check steps 02–04, the required archives and write access to the engine folder. |
+| Python missing or Game Files won’t open | Use the prebuilt 2.4.0 ZIP. Only the default source build needs a separate Python installation. Quit and reopen Ethanol. Reconnect the drive and select the folder again. |
+| Browsing works but Play does not | Check steps 2–4, the required archives and write access to the engine folder. |
 | Runtime won’t install | Confirm the Apple image is version 3.0, open it in Finder and check for pending prompts. Check free space and internet access. |
-| Online returns to Setup | Check the runtime and use **Verify** in step 05. If the Online profile is missing, report it and keep your working Story profile intact. |
+| Online returns to Setup | Check the runtime and use **Verify** in step 5. If the Online profile is missing, report it and keep your working Story profile intact. |
 | Join is disabled | Wait for refresh to finish. Choose a listing with space and no lock. **Missing** means the selected client is unavailable. |
 | Join fails | **Version** indicates a client mismatch. **Maps** requires a separate map download flow. **Blocked** means the server rejected the Mac graphics driver. **Declined** means the server refused the connection. Choose a compatible server. |
 
