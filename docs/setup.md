@@ -1,6 +1,6 @@
 # Set up Ethanol Integrated
 
-**v2.4.2 preview · Apple silicon Mac · macOS 14 or later**
+**v2.4.3 preview · Apple silicon Mac · macOS 14 or later**
 
 | I want to… | Start here | Bring |
 |---|---|---|
@@ -11,9 +11,13 @@
 
 Intel Macs are unsupported. The app targets macOS 14 and later. Individual runtime components may have additional requirements. Keep your older app and back up your saves before testing.
 
+## Updating from 2.4.2
+
+Resume any suspended Story session, save in game, then quit the game and Ethanol. Keep your older app in a separate folder. Open the complete 2.4.3 app so the launcher and engine match. It uses the same Integrated settings and runtime location. Avoid running two copies at once.
+
 ## Install the app
 
-1. Download [Ethanol-Mac.zip](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.2/Ethanol-Mac.zip). For an integrity check, save **SHA256SUMS.txt** from the [same release](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.2) alongside it. In Terminal, run `grep "  Ethanol-Mac.zip$" SHA256SUMS.txt | shasum -a 256 -c -` in that folder and look for `Ethanol-Mac.zip: OK`. Stop if it fails.
+1. Download [Ethanol-Mac.zip](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.3/Ethanol-Mac.zip). For an integrity check, save **SHA256SUMS.txt** from the [same release](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.3) alongside it. In Terminal, run `grep "  Ethanol-Mac.zip$" SHA256SUMS.txt | shasum -a 256 -c -` in that folder and look for `Ethanol-Mac.zip: OK`. Stop if it fails.
 2. Double-click the ZIP in Finder. Keep **Ethanol Integrated.app** intact and open it. This preview is ad hoc signed and unnotarized. See [review notes](review.md) if macOS blocks it.
 3. Pick **Files**, **Story** or **Online**. Setup skips completed steps. Click a step to review it or use **Finish later**. Return through **File → Setup…** (⌘,) when the game is closed.
 
@@ -54,6 +58,8 @@ Allow **at least 3 GiB free** for installation plus room for the Apple image, ga
 | ⌘4 | Toggle the FPS counter while the launcher has focus |
 | ⌘5 | Open FasterMP |
 | ⇧⌘R | Suspend or resume Story when available |
+
+In Story, use the launcher or Dock menu to suspend and resume. Wait for **Held in memory** before resuming. If the graphics queues are busy and Ethanol cancels a pause, wait for the scene to settle and try again. Quick Resume is unavailable in Online.
 
 Save before using **Hold to Quit**. Suspension keeps the process alive and cannot replace a save. Allow a session to close before changing Setup or starting another one.
 

@@ -19,7 +19,7 @@ enum SetupPrompt {
                            python: Bool = true, engine: Bool = true, filesOnly: Bool = false) -> String {
         let mode = filesOnly ? "Files" : wantsOnline ? "Online" : "Story"
         var steps = [
-            "Help me finish setup in Ethanol Integrated 2.4.2 (preview) on my Mac. Open File → Setup (⌘,) → \(mode). Complete each remaining step or guide me through it.",
+            "Help me finish setup in Ethanol Integrated 2.4.3 (preview) on my Mac. Open File → Setup (⌘,) → \(mode). Complete each remaining step or guide me through it.",
             limits
         ]
         if !filesOnly && !engine {

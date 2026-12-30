@@ -24,6 +24,16 @@ enum Checks {
         check(!StoryHold.allowed(online: false, local: true, live: true, compiling: true, age: 3), "No pause during shader warm-up")
         check(!StoryHold.allowed(online: false, local: true, live: true, compiling: false, age: 10), "Stale game cannot pause")
         check(!StoryHold.allowed(online: false, local: true, live: false, compiling: false, age: 1), "Starting or stopping game cannot pause")
+        let drainFile = dir.appendingPathComponent("qa.hold.drained")
+        let currentTicket = "12 34 " + UUID().uuidString + "\n"
+        check(!StoryHold.freshDrain(drainFile, for: currentTicket), "A hidden window alone cannot suspend the renderer")
+        try? Data(currentTicket.utf8).write(to: drainFile, options: .atomic)
+        check(StoryHold.freshDrain(drainFile, for: currentTicket), "A fresh drain acknowledgement matches this exact pause")
+        check(!StoryHold.freshDrain(drainFile, for: "21" + currentTicket.dropFirst(2)), "A different pause cannot reuse the acknowledgement")
+        check(!StoryHold.freshDrain(drainFile, for: currentTicket, now: Date().addingTimeInterval(3)), "An expired queue drain cannot authorize a stop")
+        let drainAlias = dir.appendingPathComponent("drainAlias.hold.drained")
+        try? fm.createSymbolicLink(at: drainAlias, withDestinationURL: drainFile)
+        check(!StoryHold.freshDrain(drainAlias, for: currentTicket), "A symlink cannot authorize a stop")
         let beforeFPS = c.options
         c.showFPS = false
         check(!Choices(store: s, defaults: d).showFPS && c.options == beforeFPS, "FPS switch persists independently from game options")

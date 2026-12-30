@@ -7,12 +7,26 @@ final class StoryHold {
     let request = Places.logs.appendingPathComponent("story-" + UUID().uuidString + ".hold")
     private var ticket = ""
     private var ack: URL { request.appendingPathExtension("hidden") }
+    private var drained: URL { request.appendingPathExtension("drained") }
+
+    // Only the renderer can confirm that no Metal work remains in flight.
+    // Its gate is bounded to four seconds, so never trust a delayed response.
+    static func freshDrain(_ url: URL, for token: String, now: Date = Date()) -> Bool {
+        guard !token.isEmpty, let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              attrs[.type] as? FileAttributeType == .typeRegular,
+              let modified = attrs[.modificationDate] as? Date,
+              (-0.1...1.0).contains(now.timeIntervalSince(modified)),
+              (attrs[.size] as? NSNumber)?.intValue == token.utf8.count else { return false }
+        return (try? Data(contentsOf: url)) == Data(token.utf8)
+    }
+
     private func signalWindow() {
         notify_post("user.uid.\(getuid()).org.ethanol.\(request.lastPathComponent)")
     }
     private func clearTicket() {
         try? FileManager.default.removeItem(at: request)
         try? FileManager.default.removeItem(at: ack)
+        try? FileManager.default.removeItem(at: drained)
         signalWindow()
     }
     private func offscreen(_ pid: pid_t) -> Bool {
@@ -56,7 +70,7 @@ final class StoryHold {
                     return
                 }
                 self.signalWindow()
-                self.finishHiding(owner: owner, app: app, attempts: 15, finished: finished)
+                self.finishHiding(owner: owner, app: app, attempts: 25, finished: finished)
             }
         }
     }
@@ -64,7 +78,8 @@ final class StoryHold {
     private func finishHiding(owner: Process, app: NSRunningApplication, attempts: Int, finished: @escaping (Bool) -> Void) {
         guard transitioning else { return }
         let hidden = (try? String(contentsOf: ack, encoding: .utf8)) == ticket && offscreen(app.processIdentifier)
-        if !hidden && attempts > 0 && !app.isTerminated {
+        let ready = hidden && Self.freshDrain(drained, for: ticket)
+        if !ready && attempts > 0 && !app.isTerminated {
             DispatchQueue.main.asyncAfter(deadline: .now()+0.08) { [weak self] in
                 self?.finishHiding(owner: owner, app: app, attempts: attempts-1, finished: finished)
             }
@@ -73,7 +88,8 @@ final class StoryHold {
         transitioning = false
         let pid = app.processIdentifier
         do {
-            guard hidden, !app.isTerminated, owner.isRunning, Game.gamePids().contains(pid) else {
+            guard ready, !app.isTerminated, owner.isRunning, Game.gamePids().contains(pid),
+                  Self.freshDrain(drained, for: ticket) else {
                 throw CocoaError(.executableNotLoadable)
             }
             guard !app.isTerminated, kill(pid, SIGSTOP) == 0 else { throw CocoaError(.executableNotLoadable) }

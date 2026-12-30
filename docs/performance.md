@@ -1,6 +1,26 @@
 # Ethanol performance on the M5
 
-> All gaming and frame generation numbers below come from earlier local builds. The integrated 2.4.2 preview has a new renderer build and a shader translation fix. These numbers do not establish its performance. Plan for a new shader warmup on the first launch.
+## Story Quick Resume
+
+On an Apple M5, a companion build with the 2.4.3 renderer and the same launcher suspension code resumed **five times in one live Story session**. We used a copy of a save in the city, a 1280 × 720 window, 67% render scale, frame generation off and default traffic and pedestrian density. The release app uses the Integrated preview identity and release labels.
+
+| Cycle | Suspended (s) | Window visible (s) | Game in front (s) | Result |
+|---:|---:|---:|---:|:---|
+| 1 | 42.56 | 0.115 | 0.557 | PASS |
+| 2 | 19.21 | 0.127 | 0.451 | PASS |
+| 3 | 3.59 | 0.096 | 0.507 | PASS |
+| 4 | 42.36 | 0.043 | 0.495 | PASS |
+| 5 | 22.36 | 0.043 | 0.479 | PASS |
+
+The timings are approximate. We sampled process state about every 250 ms and window visibility about every 130 ms. The two return times start at the launcher’s wake signal. They measure window state only. The test did not measure the first playable frame or controller latency.
+
+Each pause required all three GPU queues to finish. During each hold the game window disappeared, the renderer stopped and its Metal counter stayed flat. Each wake returned focus to the same process and produced multiple fresh city rendering samples. The test logged no crash or GPU timeout. The suspended renderer retained roughly 15–17 GiB of memory.
+
+This single session did not cover longer holds, Mac sleep, mission transitions or Online. Save in game before quitting.
+
+## Earlier FPS and frame generation tests
+
+> The following measurements come from earlier local builds. They do not establish the frame rate of 2.4.3. Allow for a shader warmup on first launch.
 
 **Start with Window mode and keep the game in front.** On one M5 MacBook Pro, Online averaged **28.25 FPS on foot** near spawn and **21.8 FPS while driving** in a separate, much shorter test. Neither test established a steady 30 FPS.
 

@@ -1,10 +1,10 @@
 # Before you open Ethanol Integrated
 
-**v2.4.2 is an experimental Apple silicon Mac preview.** The app targets macOS 14 or later. A compatible runtime and game are required for play. No Intel Mac or Windows build is included.
+**v2.4.3 is an experimental Apple silicon Mac preview.** The app targets macOS 14 or later. A compatible runtime and game are required for play. No Intel Mac or Windows build is included.
 
 ## What you are installing
 
-The [release ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.2) contains one app with the native launcher, file viewer, [Python runtime](python-runtime.md), setup and multiplayer helpers, and a modified rebuild of VODKA 0.9.0. The game, Scarlett executable, saves, player profiles, Apple toolkit, Wine installation and multiplayer clients are separate. The package grants no game entitlement, account or access to official Rockstar services.
+The [release ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.3) contains one app with the native launcher, file viewer, [Python runtime](python-runtime.md), setup and multiplayer helpers, and a modified rebuild of VODKA 0.9.0. The game, Scarlett executable, saves, player profiles, Apple toolkit, Wine installation and multiplayer clients are separate. The package grants no game entitlement, account or access to official Rockstar services.
 
 - **Check the download.** Compare it with the release checksum as described in [Setup](setup.md#install-the-app). The app is ad hoc signed and unnotarized. A matching digest confirms the file matches the published digest. An ad hoc signature checks bundle integrity. Neither establishes the publisher’s identity or guarantees safety.
 - **If macOS blocks launch**, keep system protections enabled. Review the system message and [Apple’s guidance](https://support.apple.com/en-us/102445). You can inspect the code and [build from source](build.md).
@@ -44,6 +44,6 @@ Paths, preferences, optional server history, client identity data, profiles, log
 
 ## Stability and attribution
 
-The companion build completed two Quick Resume cycles at the Story account picker. No mission or sustained Online run was established for the release ZIP. [Earlier M5 measurements](performance.md) and estimated generated frames cannot predict your frame rate or input latency.
+A companion build with the 2.4.3 renderer and suspension code completed [five Story resumes](performance.md#story-quick-resume) in a single city session. Quick Resume keeps the game in RAM and loses the session on exit. Save before quitting. Longer suspensions, sleep, active missions and multiplayer joins were outside this test. Earlier M5 frame rates and estimated generated frames cannot predict your performance.
 
 Ethanol is independent of Rockstar Games, Take-Two, Apple, Microsoft and the underlying engine and multiplayer projects. Product names identify compatibility targets. No affiliation or endorsement is claimed. See the [GPL-3.0 license and warranty terms](../LICENSE) and [third-party notices](../THIRD_PARTY.md).

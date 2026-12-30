@@ -1,14 +1,20 @@
 # Ethanol Integrated for Mac
 
-**v2.4.2 preview · Apple silicon · macOS 14 or later**
+**v2.4.3 preview · Apple silicon · macOS 14 or later**
 
-[**Download Ethanol-Mac.zip**](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.2/Ethanol-Mac.zip) · [Install and set up](docs/setup.md) · [Privacy and limitations](docs/review.md) · [M5 test results](docs/performance.md)
+[**Download Ethanol-Mac.zip**](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.3/Ethanol-Mac.zip) · [Install and set up](docs/setup.md) · [Privacy and limitations](docs/review.md) · [M5 test results](docs/performance.md)
 
 Ethanol brings the GTA VI launcher, engine, file viewer and community server browsers into one Mac app. **The engine is built in.** To play, bring your own complete game folder, Scarlett executable and Apple Game Porting Toolkit 3.0 disk image. You can browse local files offline with just a folder of archives.
 
 ![Ethanol Integrated launcher with Story suspended](docs/images/paused.png)
 
 *Story stays in memory while suspended. Save in game before quitting. The preset’s FPS label comes from earlier tests.*
+
+## Quick Resume in 2.4.3
+
+This update fixes a Story crash after suspension. Ethanol now waits for the GPU to finish its work before pausing. To update from 2.4.2, resume any held session, save in game and quit the game and launcher before opening the new app.
+
+In Story, choose **Suspend Story** and **Resume Story** from the launcher or Dock menu. You can also press **⇧⌘R** with Ethanol in front. The session stays in RAM. Quitting the game or restarting your Mac ends the session. Quick Resume is unavailable in Online.
 
 ## First launch
 
@@ -32,7 +38,7 @@ Community servers can see your IP address and player name and can supply code or
 
 ## What was tested
 
-At the **Story account picker** on an M5, a companion test build suspended the game for **8 seconds** and **34 seconds**. Both times, the same process resumed, returned keyboard focus to the game and rendered fresh frames. These are suspension durations. Mission loading, sustained gameplay and successful multiplayer joins remain unverified for this release ZIP.
+On an M5, a test build with the same renderer and suspension code passed **five consecutive Story pauses and resumes in the city**. The longest pause lasted 42.56 seconds. [See the timings and test limits](docs/performance.md#story-quick-resume).
 
 Earlier M5 builds averaged **28.25 rendered FPS** on foot near spawn in a populated Online session and **21.8 FPS** in a short driving test on a server with one player. The tests used different scenes. **30 FPS is a target.** See [performance and frame generation](docs/performance.md) for settings, sample lengths and the difference between rendered rates and estimated display output.
 

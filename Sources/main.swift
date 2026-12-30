@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         ends = game.$phase.sink { [weak self] _ in DispatchQueue.main.async { if let self, self.quitAfterGame && !self.game.busy { NSApp.reply(toApplicationShouldTerminate: true); return }
             if let self, self.files == nil, !self.game.busy, !self.window.isVisible, !self.window.isMiniaturized, !self.setup.presented { NSApp.terminate(nil) } } }
         window = NSWindow(contentRect: NSRect(origin: .zero, size: Main.size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.title = "Ethanol Integrated · 2.4.2 (preview)"
+        window.title = "Ethanol Integrated · 2.4.3 (preview)"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -184,7 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: paragraph
         ]))
-        NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: "2.4.2 (preview)", .credits: credits])
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: "2.4.3 (preview)", .credits: credits])
     }
 
     private func menu() {

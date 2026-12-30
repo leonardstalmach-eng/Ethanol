@@ -1,13 +1,15 @@
-# Building Ethanol Integrated 2.4.2
+# Building Ethanol Integrated 2.4.3
 
-For normal use, download [Ethanol-Mac.zip](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.2/Ethanol-Mac.zip) and follow [Setup](setup.md). The following steps are for developers.
+The [Quick Resume implementation notes](../EngineFix/README.md) describe the launcher and renderer changes. The engine archive already includes both GPU modules.
+
+For normal use, download [Ethanol-Mac.zip](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.3/Ethanol-Mac.zip) and follow [Setup](setup.md). The following steps are for developers.
 
 ## Build the launcher
 
 Use Apple silicon, macOS 14 or newer and Xcode Command Line Tools with a recent Swift compiler. For Python packaging use Python 3.14 or Python 3.9+ with `zstd` installed. A game, Wine profile and Apple toolkit are unnecessary for the offline checks.
 
 ```bash
-git clone --branch v2.4.2 --depth 1 https://github.com/leonardstalmach-eng/Ethanol.git
+git clone --branch v2.4.3 --depth 1 https://github.com/leonardstalmach-eng/Ethanol.git
 cd Ethanol
 ./build.sh
 ./check.sh "build/Ethanol Integrated.app"
@@ -15,11 +17,11 @@ cd Ethanol
 
 The build uses a fresh directory, compiles the Swift client, includes the local scripts, and assembles an ad hoc signed app. The script refuses to replace an existing app. Pass a new directory as the first argument for another build.
 
-The default launcher build reads the precompiled engine components from the matching GitHub release. The [importer](../prepare_components.py) accepts only the files in [the inventory](../engine-inventory.txt) and checks each imported file against its [SHA-256 digest](../component-sha256.txt). It never executes the downloaded launcher. Set `ETHANOL_MAC_ZIP` to an existing 2.4.2 ZIP to use it offline. The separate [Python packaging step](python-runtime.md) supports `ETHANOL_PYTHON_ARCHIVE` for offline builds.
+The default launcher build reads the precompiled engine components from the matching GitHub release. The [importer](../prepare_components.py) accepts only the files in [the inventory](../engine-inventory.txt) and checks each imported file against its [SHA-256 digest](../component-sha256.txt). It never executes the downloaded launcher. Set `ETHANOL_MAC_ZIP` to an existing 2.4.3 ZIP to use it offline. The separate [Python packaging step](python-runtime.md) supports `ETHANOL_PYTHON_ARCHIVE` for offline builds.
 
 ## Source for the bundled renderer and helpers
 
-- Download [Ethanol-Engine-Source-2.4.2.tar.gz](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.2/Ethanol-Engine-Source-2.4.2.tar.gz). Check it against the release checksum file. This contains the modified GPL engine workspace, the original project notices, patches, replacement shader sources and the cross-build script. Unpack it and follow its README to build `vodka.exe`. The base revision is [VODKA 0.9.0, e71f45a](https://git.gtahub.st/github/skuza-oss--vodka/releases/tag/v0.9.0). Use a neutral build directory without personal information. Cargo embeds some source paths.
+- Download [Ethanol-Engine-Source-2.4.3.tar.gz](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.3/Ethanol-Engine-Source-2.4.3.tar.gz). Check it against the release checksum file. This contains the modified GPL engine workspace, the original project notices, patches, replacement shader sources and the cross-build script. Unpack it and follow its README to build `vodka.exe`. The base revision is [VODKA 0.9.0, e71f45a](https://git.gtahub.st/github/skuza-oss--vodka/releases/tag/v0.9.0). Use a neutral build directory without personal information. Cargo embeds some source paths.
 - [Mac helpers, Windows launcher, Story menu and emotes](../HelperSource/README.md) include source, rebuild commands, dependency notices and the expected ViceHook version. The bundled copy of ViceHook is distributed with its MIT notice.
 - Run `bash ResumeShim/rebuild.sh` with MinGW-w64 to rebuild the graphics helper. Its output is `ResumeShim/build/d3d12_eb_shim.dll`.
 - The AMD FSR libraries are redistributed as binaries under [AMD’s terms](../Embedded/ethanol/runtime/fsr/LICENSE.md). The shader folder includes 96 compiled replacements and their interface files. The shadow fix runs in the shader translator. The Apple MetalFX bridge is provisioned at launch from the player’s installed GPTK 3 runtime.

@@ -97,3 +97,6 @@ active.lock
 !docs/images/paused.png
 !Embedded/ethanol/runtime/
 !Embedded/ethanol/runtime/bindings.ini
+
+# Published engine source patch and tests
+!EngineFix/

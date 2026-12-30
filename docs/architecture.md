@@ -1,6 +1,6 @@
 # How Ethanol Integrated works
 
-**v2.4.2 preview** combines an Apple silicon Swift launcher with an in-bundle engine, a Python viewer and optional multiplayer clients. See [Setup](setup.md) for user instructions, [Build](build.md) for source builds and [Review](review.md) for permissions and network activity.
+**v2.4.3 preview** combines an Apple silicon Swift launcher with an in-bundle engine, a Python viewer and optional multiplayer clients. See [Setup](setup.md) for user instructions, [Build](build.md) for source builds and [Review](review.md) for permissions and network activity.
 
 ## App and setup
 
@@ -79,6 +79,10 @@ All paths below are relative to the current user’s home folder. **Support** me
 
 The launcher filters inherited environment variables for child processes. It opens its launch logs with owner-only permissions and reports short errors instead of copying arbitrary third-party output into the interface. Local logs and client profiles can still contain identifying details. [Redact diagnostics](review.md#local-data) before sharing.
 
+## Story Quick Resume
+
+The launcher requests a pause using a unique ticket. It waits for the game window to disappear and for the renderer to finish the graphics, compute and copy queues at a frame boundary. It checks the ticket, response age and game process again before suspending it. A missing or late response cancels the pause. The launcher signals the wake before continuing the same process. [GPU wait handling and checks](../EngineFix/README.md) explain how the renderer accounts for the time spent suspended.
+
 ## Interpreting performance
 
-The FPS panel uses a live sample when available, then a renderer title sample or recent log reading. Stale data can cause the badge to disappear. Generated display frames and end-to-end input latency require separate measurements. The [M5 benchmark report](performance.md) covers earlier builds. The companion integrated build tested suspension and resumption at the account picker.
+The FPS panel uses a live sample when available, then a renderer title sample or recent log reading. Stale data can cause the badge to disappear. Generated display frames and end-to-end input latency require separate measurements. The [M5 benchmark report](performance.md) covers earlier builds. The [2.4.3 Story test](performance.md#story-quick-resume) measures window visibility and focus separately from ongoing rendering.
