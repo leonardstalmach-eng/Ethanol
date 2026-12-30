@@ -1,12 +1,14 @@
 # Ethanol for Mac
 
-## Ethanol Integrated 2.4.2 · New Mac preview
+## Ethanol Integrated 2.4.3 · New Mac preview
 
-[**Download the integrated Mac app**](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.2) · [Setup and controls](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.2/docs/setup.md) · [Source and credits](https://github.com/leonardstalmach-eng/Ethanol/tree/v2.4.2)
+[**Download the integrated Mac app**](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.3) · [Setup and controls](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.3/docs/setup.md) · [Source and credits](https://github.com/leonardstalmach-eng/Ethanol/tree/v2.4.3)
 
 The Apple silicon app includes a modified VODKA 0.9.0 engine, offline file viewer and community server browsers. No separate Vodka installation is needed. For play, bring your own game files, Scarlett executable and Apple Game Porting Toolkit 3.0 image. Setup prepares Wine. The app targets macOS 14+ and requires Rosetta for play.
 
-Story Quick Resume keeps one live game in memory. Save before quitting. FasterMP browsing works, but the client timed out before joining on the test M5. This preview is ad hoc signed and unnotarized. [Review the limitations](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.2/docs/review.md) before installing.
+**2.4.3 fixes a crash when resuming Story.** A test build passed [five consecutive in-city resumes on an M5](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.3/docs/performance.md#story-quick-resume). Before updating, resume any held session, save in game and quit the old app. Quick Resume keeps one Story session in RAM until the game exits.
+
+FasterMP browsing works, but the client timed out before joining on the test M5. This preview is ad hoc signed and unnotarized. [Review the limitations](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.3/docs/review.md) before installing.
 
 ## Alternative WinMac 2.5.1 preview
 
