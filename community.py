@@ -5,6 +5,7 @@ import argparse
 import fcntl
 import hashlib
 import ipaddress
+import json
 import os
 import re
 import secrets
@@ -61,7 +62,11 @@ def wine(path):
 
 def validate(address, name, key):
     host, _, port = address.partition(":")
-    ip = ipaddress.IPv4Address(host)
+    try:
+        ip = ipaddress.IPv4Address(host)
+    except ipaddress.AddressValueError:
+        # ipaddress includes the supplied host in its default error.
+        raise ValueError("Choose a public server from the directory.") from None
     if not ip.is_global or ip.is_multicast or not re.fullmatch(r"[1-9][0-9]{0,4}", port) or int(port) > 65535:
         raise ValueError("Choose a public server from the directory.")
     if not re.fullmatch(r"[a-zA-Z0-9_-]{2,20}", name) or not re.fullmatch(r"[0-9a-fA-F-]{36}", key):
@@ -240,7 +245,8 @@ def play(args):
     mods.mkdir(parents=True, exist_ok=False)
     session_files(mods, getattr(args, "client", STABLE))
     # This client reads its configuration beside the session mod.
-    (mods / "vimp.ini").write_bytes(b"[vimp]\r\nvoice=0\r\npersonal_pages=0\r\n")
+    (mods / "vimp.ini").write_bytes(
+        b"[vimp]\r\nvoice=0\r\npersonal_pages=0\r\nlog_upload=0\r\nlog_upload_previous=0\r\n")
     # Share compiled shaders between multiplayer sessions only. Never copy a story save.
     env = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "LANG", "TMPDIR") if k in os.environ}
     env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin"
@@ -280,19 +286,61 @@ def play(args):
             return session_game(folder, cmd, env, layer)
 
 
-if __name__ == "__main__":
-    os.umask(0o077)
-    parser = argparse.ArgumentParser()
-    for arg in ("layer", "session", "address", "name"):
+def read_join(stream):
+    """Read one bounded UTF-8 object. Both input modes share play()'s validation."""
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(pairs) != len(fields):
+            raise ValueError
+        return fields
+
+    try:
+        raw = stream.read(513)
+        if len(raw) > 512:
+            raise ValueError
+        fields = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+        if (not isinstance(fields, dict) or fields.keys() != {"name", "address"}
+                or not all(isinstance(v, str) for v in fields.values())):
+            raise ValueError
+    except (OSError, ValueError):
+        raise ValueError("Invalid multiplayer join request.") from None
+    return fields["address"], fields["name"]
+
+
+class JoinParser(argparse.ArgumentParser):
+    def error(self, message):
+        # Default argparse errors can repeat unrecognized arguments verbatim.
+        self.exit(2, "[Ethanol] Invalid multiplayer arguments. See --help.\n")
+
+
+def parse_arguments(argv=None, stdin=None):
+    parser = JoinParser(allow_abbrev=False)
+    for arg in ("layer", "session"):
         parser.add_argument("--"+arg, required=True)
+    parser.add_argument("--address")
+    parser.add_argument("--name")
+    parser.add_argument("--join-stdin", action="store_true",
+                        help="Read name and address as one UTF-8 JSON object instead of --name and --address.")
     parser.add_argument("--client", choices=tuple(CLIENTS), default=STABLE)
     parser.add_argument("--size", choices=("1280x720", "1600x900", "1920x1080", "2560x1440"), default="1280x720")
     parser.add_argument("--scale", choices=("1", "0.67", "0.58", "0.50"), default="1")
     parser.add_argument("--metalfx", action="store_true")
     parser.add_argument("--borderless", action="store_true")
     parser.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
+    if args.join_stdin:
+        if args.address is not None or args.name is not None:
+            parser.error("Use a single join input mode.")
+        args.address, args.name = read_join(sys.stdin.buffer if stdin is None else stdin)
+    elif args.address is None or args.name is None:
+        parser.error("Supply both address and name.")
+    return args
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
     try:
-        sys.exit(play(parser.parse_args()))
+        sys.exit(play(parse_arguments()))
     except (OSError, RuntimeError, ValueError) as error:
         print("[Ethanol] ERROR: " + str(error), file=sys.stderr)
         sys.exit(1)

@@ -414,6 +414,7 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         }
         let job = Process(), pipe = Pipe()
         job.executableURL = Portable.python
+        job.environment = ClientPrivacy.childEnvironment()
         job.arguments = ["-IBu", Portable.assets.appendingPathComponent(script+".py").path] + arguments
         job.standardInput = FileHandle.nullDevice
         job.standardOutput = pipe

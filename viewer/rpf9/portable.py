@@ -201,7 +201,7 @@ def make_server(root: Path, port: int, session: str):
                 if route == "api/files":
                     if not root.is_dir():
                         raise FileNotFoundError()
-                    return self.send_data(dict(inventory(root), root=str(root)))
+                    return self.send_data(dict(inventory(root), root=root.name or "Game files"))
                 rel = parse_qs(request.query, max_num_fields=4).get("path", [""])[0]
                 if route == "api/files/inspect":
                     return self.send_data(inspect(root, rel))
@@ -214,8 +214,8 @@ def make_server(root: Path, port: int, session: str):
                 self.send_data({"error": "File or folder unavailable. Reconnect the drive or refresh."}, 404)
             except OSError:
                 self.send_data({"error": "Unable to read this item. Check folder access."}, 403)
-            except ValueError as exc:
-                self.send_data({"error": str(exc)}, 400)
+            except ValueError:
+                self.send_data({"error": "Select a supported file from the list."}, 400)
 
         do_HEAD = do_GET
 
@@ -240,5 +240,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError) as error:
-        raise SystemExit(str(error))
+    except (OSError, ValueError):
+        raise SystemExit("Unable to start the viewer. Check the attached folder.") from None

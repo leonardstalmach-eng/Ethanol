@@ -1,4 +1,4 @@
-# Ethanol 2.4.0 architecture
+# Ethanol 2.4.1 architecture
 
 Ethanol is a native Mac client for browsing a local folder and launching a separately supplied engine. **The private release contains the client and CPython 3.12. It includes no game files, engine, Wine installation, Apple toolkit or multiplayer clients.** Files can run independently. Story and Online execute code outside this repository under the current macOS account.
 
@@ -35,7 +35,7 @@ The engine layout check covers the launch script, runtime helper, graphics shim,
 | Request below the session URL | Result |
 | --- | --- |
 | `api/info` | Readiness marker |
-| `api/files` | Folder path and recursive inventory of visible regular files |
+| `api/files` | Folder name and recursive inventory of visible regular files |
 | `api/files/inspect` | Metadata and a format-specific preview for a relative path |
 | `api/files/media` | Supported local image, audio or video bytes, including byte ranges for seeking |
 
@@ -69,7 +69,11 @@ At play time, the engine supplies the launch script and renderer. Wine provides 
 
 [install_online.py](../install_online.py) uses fixed release locations, archive sizes and hashes. It checks the selected members before publishing missing files individually and refuses conflicting existing files. A retry can reuse verified files from a partially completed installation. [community.py](../community.py) validates a public IPv4 endpoint, player name and session identifier, then verifies the chosen client and Mac page helpers again. The server list supplies neither executable paths nor download URLs. The client does not retry a refused join automatically with another build.
 
-Each join uses a fresh session directory. The Online helper requests a 30 FPS cap with frame generation off, disables voice and personal pages in the session configuration, and uses a separate Mac window for server pages. It takes an exclusive Online session lock before launch. Online sessions share their own Wine prefix and shader cache. Only selected settings and player preferences from earlier Online profiles are eligible for carryover. The helper does not copy Story save slots.
+[ClientPrivacy](../Sources/Privacy.swift) limits the environment inherited by child processes to selected system values and an explicit search path. The launcher adds its own display, profile and engine settings. The native join action sends the player name and endpoint to the Python helper as a bounded JSON object on a one-use standard input pipe. Neither field is a command-line argument in that flow. The helper also accepts explicit arguments for older tools, which do not have this privacy property.
+
+VI:MP still needs the name and endpoint in its own environment. The client and other processes running under the same Mac account can potentially access that information. The launcher creates its output files with owner-only permissions and reports generic errors in place of arbitrary engine output. This does not scrub historical or third-party logs.
+
+Each join uses a fresh session directory. The Online helper requests a 30 FPS cap with frame generation off, sets voice, personal pages and both VI:MP log-upload options to zero in the session configuration, and uses a separate Mac window for server pages. It takes an exclusive Online session lock before launch. Online sessions share their own Wine prefix and shader cache. Only selected settings and player preferences from earlier Online profiles are eligible for carryover. The helper does not copy Story save slots.
 
 **These are separate storage locations within one user account.** The same external engine and Wine installation are used for both modes. A client hash match identifies expected bytes. It does not establish that a server is safe, that its pages are trustworthy or that it will accept the client. The launcher records a welcome message as **Joined**. It watches new log entries for later progress or a refusal. A welcome event alone does not establish playable access.
 
@@ -85,7 +89,7 @@ Paths below are relative to the current user’s home folder. `Support` means `L
 | `Library/Logs/Ethanol/multiplayer.log` | Online launcher output |
 | `Support/VI-MP/free-prefix` and `Support/VI-MP/shader-cache` | Online profile and persistent shader cache |
 | `Support/VI-MP/Sessions/<id>` | Session data, staged mods, renderer logs and `pages.log` |
-| `Support/VI-MP/recent-servers.json` | Local join results. The UI considers entries up to seven days old. |
+| `Support/VI-MP/recent-servers.json` | Optional local join results. History defaults to off. When enabled the UI considers entries up to seven days old. |
 
 Start with the failed step, app build, macOS version and selected mode. If needed, share only the relevant error lines. Remove local paths, player names, server addresses, session identifiers and credentials. Avoid sharing complete logs, preferences, Wine profiles or save folders.
 
@@ -100,6 +104,6 @@ bash build.sh "$output"
 bash check.sh "$output/Ethanol.app"
 ```
 
-[check.sh](../check.sh) verifies the local ad hoc signature and runs the Python tests again. Signature verification here checks bundle integrity. It cannot verify a publisher’s identity or establish notarization. The script uses a temporary home for the native checks. `--check` exercises settings, setup decisions, launch options and connection-state logic. `--files-smoke-test` creates a synthetic RPF header and nested XML file, checks filtering, search, preview and the launcher return path, then repeats the round trip. The installer tests use fixtures and simulated downloads.
+[check.sh](../check.sh) verifies the local ad hoc signature, checks the [package inventory](../check_package.py) for unexpected files and runs the Python tests again. The inventory compares file names. Review contents independently before publishing. Signature verification here checks bundle integrity. It cannot verify a publisher’s identity or establish notarization. The script uses a temporary home for the native checks. `--check` exercises settings, setup decisions, launch options and connection-state logic. `--files-smoke-test` creates a synthetic RPF header and nested XML file, checks filtering, search, preview and the launcher return path, then repeats the round trip. The installer tests use fixtures and simulated downloads.
 
 These checks cover the client and the local viewer. They do not measure FPS, install the real runtime, execute a supplied engine or test a live server.

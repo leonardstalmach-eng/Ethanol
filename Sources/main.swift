@@ -153,6 +153,7 @@ if args.count == 3, args[1] == "--icon" { MainActor.assumeIsolated { Pictures.ic
 if args.count == 3, args[1] == "--pictures" { MainActor.assumeIsolated { Pictures.all(args[2]) }; exit(0) }
 if args.count == 2, args[1] == "--check" { exit(Checks.run()) }
 if Portable.enabled {
+    _ = umask(0o077)
     Portable.publish()
     if args.contains("--verify-setup") {
         guard Portable.ready && Portable.onlineReady && Portable.canBrowse else { print("Incomplete Python, game, engine, runtime or Online support"); exit(1) }

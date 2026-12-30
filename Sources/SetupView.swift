@@ -37,18 +37,25 @@ struct SetupView: View {
             }
         }
     }
+    // A setup helper can include an absolute path in a diagnostic. Keep it
+    // out of the visible status, selection and tooltip.
+    private var statusText: String {
+        let text = model.message
+        guard text.contains("/") || text.contains("\\") else { return text }
+        return model.active ? "Setup is working…" : "Setup stopped. Check the selected file and folder permissions, then try again."
+    }
     private var subtitle: String {
-        if model.active { return model.message }
+        if model.active { return statusText }
         switch model.step {
         case .python: return "This source build needs Python 3.12–3.14. Reopen Ethanol after installing."
         case .folder:
             if !done && model.state.folder { return "Missing " + model.missing.joined(separator: ", ") + ". You can still browse files." }
-            if done { return model.folder?.path ?? "" }
+            if done { return model.folder?.lastPathComponent ?? "" }
             return model.mode == .files ? "Drop the folder containing your .rpf files here. No engine needed." :
                 "Drop your GTA VI folder here. Ethanol will look for Scarlett inside."
-        case .exe: return done ? model.game?.path ?? "" : "Drop game_scarlett_master.exe here or select it in Finder."
+        case .exe: return done ? model.game?.lastPathComponent ?? "" : "Drop game_scarlett_master.exe here or select it in Finder."
         case .engine:
-            if done { return model.engine?.path ?? "" }
+            if done { return model.engine?.lastPathComponent ?? "" }
             if let suggestion = model.suggestion { return "Found \(suggestion.lastPathComponent) in your Ethanol library. Review it before connecting." }
             return "Drop your trusted Engine folder or an earlier portable Ethanol app here. This download contains the client only."
         case .runtime:
@@ -235,8 +242,8 @@ struct SetupView: View {
         HStack(spacing: 12) {
             if model.waiting { ProgressView().controlSize(.small) }
             if !model.message.isEmpty && !model.active {
-                Text(verbatim: model.message).font(.system(size: 12)).lineLimit(3)
-                    .help(model.message).textSelection(.enabled)
+                Text(verbatim: statusText).font(.system(size: 12)).lineLimit(3)
+                    .help(statusText).textSelection(.enabled)
             } else if model.state.folder && model.state.python && model.mode != .files {
                 Button("Browse files") { model.finish(.files) }.buttonStyle(.plain)
                     .font(.system(size: 13, weight: .medium))

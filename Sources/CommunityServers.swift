@@ -99,6 +99,13 @@ final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
     @Published fileprivate var rows: [CommunityServer] = []
     @Published fileprivate var selected: String?
     @Published fileprivate var choice: CommunityChoice = .auto
+    @Published fileprivate var rememberHistory = CommunityResult.enabled() {
+        didSet {
+            UserDefaults.standard.set(rememberHistory, forKey: CommunityResult.historyKey)
+            route(rows)
+            matchSelection()
+        }
+    }
     @Published fileprivate var query = ""
     @Published fileprivate var notice = ""
     @Published fileprivate var loading = false
@@ -158,7 +165,7 @@ final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
 
     fileprivate func route(_ servers: [CommunityServer]) {
         let root = CommunityClient.root
-        let recent = CommunityResult.history(root)
+        let recent = rememberHistory ? CommunityResult.history(root) : [:]
         let installed = CommunityBuild.allCases.filter { $0.available(in: root) }
         rows = servers.map { server in
             var row = server
@@ -431,6 +438,9 @@ private struct CommunityDirectory: View {
                 }
             }.padding(3).background(look.ink.opacity(0.09), in: Capsule())
             Spacer(minLength: 0)
+            Toggle("Remember servers", isOn: $model.rememberHistory)
+                .toggleStyle(.checkbox).font(.system(size: 12))
+                .help("Use and save recent join results on this Mac. Turning this off hides existing history and stops new entries.")
             if let server {
                 Text(verbatim: "VI:MP  \(server.client.rawValue)")
                     .font(.system(size: 12, weight: .medium, design: .monospaced))

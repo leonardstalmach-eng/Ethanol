@@ -1,5 +1,6 @@
 """Portable viewer tests run on tiny synthetic files without a game install."""
 
+import json
 import os
 import struct
 import tempfile
@@ -57,13 +58,12 @@ class PortableBrowserTests(unittest.TestCase):
             with self.subTest(path=rel), self.assertRaises((ValueError, OSError)):
                 portable.inspect(self.root, rel)
 
-    def test_read_only_server_and_media_ranges(self):
+    def start_viewer(self):
         token = "01ab" * 8
         server = portable.make_server(self.root, 0, token)
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
-        (self.root / "sample.mp4").write_bytes(b"0123456789")
 
         def request(route, headers=None, method="GET", session=token):
             conn = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
@@ -73,6 +73,32 @@ class PortableBrowserTests(unittest.TestCase):
             conn.close()
             return response.status, body
 
+        return request
+
+    def test_inventory_and_errors_omit_local_paths(self):
+        request = self.start_viewer()
+        marker = self.root.parent.name
+        status, response = request("api/files")
+        self.assertEqual(status, 200)
+        files = json.loads(response)
+        self.assertEqual(files["root"], self.root.name)
+        self.assertEqual([item["rel_path"] for item in files["items"]], ["Game.RPF", "pack/config 1.xml"])
+        self.assertNotIn(marker, json.dumps(files))
+
+        route = "api/files/inspect?" + urlencode({"path": "pack/config 1.xml"})
+        status, response = request(route)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(response)["text"], "<config/>")
+        self.assertNotIn(marker, response.decode())
+        for error, expected in ((ValueError(str(self.root)), 400), (PermissionError(str(self.root)), 403)):
+            with self.subTest(error=type(error).__name__), patch.object(portable, "inspect", side_effect=error):
+                status, response = request(route)
+                self.assertEqual(status, expected)
+                self.assertNotIn(marker, json.loads(response)["error"])
+
+    def test_read_only_server_and_media_ranges(self):
+        (self.root / "sample.mp4").write_bytes(b"0123456789")
+        request = self.start_viewer()
         self.assertIn(b"Game files", request("")[1])
         self.assertEqual(request("api/info")[0], 200)
         self.assertEqual(request("api/files", session="other")[0], 404)

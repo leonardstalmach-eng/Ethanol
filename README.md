@@ -2,7 +2,7 @@
 
 Launch GTA VI with a compatible local engine, inspect your files and browse VI:MP servers from one Apple silicon app.
 
-**[Download the Mac review build](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.0)** · [Setup guide](docs/setup.md) · [M5 performance](docs/performance.md) · [Technical guide](docs/architecture.md) · [Review notes](docs/review.md)
+**[Download the Mac review build](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.1)** · [Setup guide](docs/setup.md) · [M5 performance](docs/performance.md) · [Technical guide](docs/architecture.md) · [Review notes](docs/review.md)
 
 <img src="docs/images/launcher.png" width="840" alt="Ethanol in dark mode with the Normal preset, 720p output, MetalFX at 67 percent and frame generation off">
 
@@ -28,6 +28,10 @@ Click **Copy AI prompt** in any tab for a checklist of the remaining steps. See 
 | Launcher | Choose a preset, change display and upscaling settings, watch shader progress and toggle the compact FPS counter. |
 | Game Files | Search the selected folder, inspect RPF9 header fields and preview supported loose text, images, audio and video. Archive contents stay packed. |
 | Online | Search VI:MP listings and choose Auto, Stable or Beta. Online uses a separate profile with Story mods and voice off. Server support varies. |
+
+## Online privacy
+
+Saved names are hidden when the join window opens. Saving a new name and keeping a list of recent servers are optional. The launcher asks VI:MP to disable current and previous session log uploads. **Joining still shares your public name and network address with the server.** Check [Online privacy and local data](docs/review.md#online-play) before joining.
 
 ## Performance on the M5
 

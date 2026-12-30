@@ -38,6 +38,7 @@ final class OnlinePresentation {
     static func owner(of log: URL) -> pid_t? {
         let p = Process(), pipe = Pipe()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+        p.environment = ClientPrivacy.childEnvironment()
         p.arguments = ["-nP", "-t", "-a", "-c", "vodka.exe", log.path]
         p.standardOutput = pipe
         p.standardError = FileHandle.nullDevice

@@ -55,6 +55,52 @@ enum Checks {
               !OnlinePresentation.matchesStory(liveLog, folder: dir) &&
               !OnlinePresentation.matchesStory(dir.appendingPathComponent("ethanol_app.log"), folder: dir),
               "Story gives focus only to the renderer that owns the current story log")
+        let parent = ["HOME": dir.path, "USER": "Sample", "TMPDIR": dir.path,
+                      "PATH": "/untrusted", "EXAMPLE_PRIVATE_VALUE": "do-not-inherit",
+                      "HTTPS_PROXY": "sensitive", "BASH_ENV": "shell-init", "VIMP_NAME": "old-alias"]
+        let clean = ClientPrivacy.childEnvironment(parent)
+        check(Set(clean.keys) == Set(["HOME", "USER", "TMPDIR", "PATH"]) && clean["PATH"] != parent["PATH"],
+              "child processes inherit only selected system settings")
+        let log = dir.appendingPathComponent("private-output.log")
+        let file = ClientPrivacy.openLog(log)
+        try? file?.close()
+        let perm = try? fm.attributesOfItem(atPath: log.path)[.posixPermissions] as? NSNumber
+        check(file != nil && perm?.intValue == 0o600, "launcher output is readable only by the owner")
+        let link = dir.appendingPathComponent("log-link")
+        try? fm.createSymbolicLink(at: link, withDestinationURL: log)
+        check(ClientPrivacy.openLog(link) == nil, "the launcher will not write a linked log")
+        let sensitiveOutput = "[Ethanol] ERROR: " + dir.path + " example-user"
+        let report = ClientPrivacy.launchError(sensitiveOutput, code: 1, multiplayer: true)
+        check(!report.contains(dir.path) && !report.contains("example-user"), "external errors stay out of the visible status")
+        check(!CommunityResult.enabled(in: d), "server history is opt-in")
+        d.set(true, forKey: CommunityResult.historyKey)
+        check(CommunityResult.enabled(in: d), "server history can be enabled explicitly")
+        OnlineName.save("Alias_27", remember: false, in: d)
+        check(d.string(forKey: OnlineName.key) == nil, "join names are not stored by default")
+        OnlineName.save("Alias_27", remember: true, in: d)
+        check(d.string(forKey: OnlineName.key) == "Alias_27", "remembering a name requires opting in")
+        OnlineName.save("Alias_27", remember: false, in: d)
+        check(d.string(forKey: OnlineName.key) == nil, "unchecking remember forgets the prior name")
+        let address = "8.8.8.8:7788", alias = "-Example_21"
+        if let join = OnlineLaunch(layer: dir, address: address, player: alias, session: UUID().uuidString,
+                                  client: .stable, display: ["--scale", "0.67"]) {
+            let arguments = join.arguments.joined(separator: " ")
+            check(!arguments.contains(alias) && !arguments.contains(address) && arguments.contains("--join-stdin"),
+                  "a join keeps the player name and endpoint out of the command line")
+            do {
+                let read = Process(), response = Pipe()
+                read.executableURL = URL(fileURLWithPath: "/bin/cat")
+                read.environment = clean
+                read.standardInput = try join.input()
+                read.standardOutput = response
+                try read.run()
+                let bytes = response.fileHandleForReading.readDataToEndOfFile()
+                read.waitUntilExit()
+                let packet = try JSONDecoder().decode([String:String].self, from: bytes)
+                check(read.terminationStatus == 0 && packet == ["name": alias, "address": address],
+                      "the isolated join pipe sends only the expected two fields and closes")
+            } catch { check(false, "join packet could not be read") }
+        } else { check(false, "synthetic join request") }
         d.set("  Pilot_14  ", forKey: OnlineName.key)
         check(OnlineName.suggested(in: d) == "Pilot_14", "Online remembers a valid player name and trims spaces")
         d.set("Invalid/name", forKey: OnlineName.key)

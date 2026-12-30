@@ -39,7 +39,6 @@ private func findFreeLocalPort() -> UInt16 {
 private final class BackendServer {
     private var process: Process?
     private var probe: URLSession?
-    private var stderrPipe: Pipe?
     private var fixture: URL?
     private(set) var page: URL?
     private(set) var folder: URL?
@@ -104,9 +103,8 @@ private final class BackendServer {
         proc.arguments = ["-I", "-B", "-u", script.path, "--port", "\(port)", "--parent-pid", "\(getpid())"]
         proc.environment = ["ETHANOL_GAME_DIR": folder.path, "ETHANOL_FILE_SESSION": session]
         proc.standardOutput = FileHandle.nullDevice
-        let errors = Pipe()
-        proc.standardError = errors
-        stderrPipe = errors
+        // Python diagnostics can include private paths. Use fixed UI messages.
+        proc.standardError = FileHandle.nullDevice
         do {
             try proc.run()
         } catch {
@@ -127,9 +125,7 @@ private final class BackendServer {
                             onFailure: @escaping (String) -> Void) {
         guard let process, let probe else { return }
         guard process.isRunning else {
-            let bytes = stderrPipe?.fileHandleForReading.readDataToEndOfFile() ?? Data()
-            let detail = String(decoding: bytes.suffix(600), as: UTF8.self)
-            onFailure("The file viewer stopped.\n\(detail)")
+            onFailure("The file viewer stopped. Check access to the attached folder in Ethanol Setup.")
             return
         }
         guard Date() < deadline else {
@@ -165,7 +161,6 @@ private final class BackendServer {
             if proc.isRunning { kill(proc.processIdentifier, SIGKILL) }
         }
         process = nil
-        stderrPipe = nil
         // Only a directory created by makeFixture() can reach this cleanup.
         if let fixture { try? FileManager.default.removeItem(at: fixture) }
         fixture = nil
@@ -432,8 +427,8 @@ final class StudioWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKSc
             case .success:
                 print("Ethanol file browser PASS (synthetic files)")
                 self.webView.evaluateJavaScript("document.getElementById('returnLauncher').click()", completionHandler: nil)
-            case .failure(let error):
-                self.fail(error.localizedDescription)
+            case .failure:
+                self.fail("The synthetic file viewer check failed.")
             }
         }
     }
@@ -521,7 +516,7 @@ final class StudioWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKSc
     @objc private func showAbout() {
         let alert = NSAlert()
         alert.messageText = "Ethanol"
-        alert.informativeText = "Read-only game file browser for macOS.\n\nGame folder\n\(backend.folder?.path ?? "Unavailable")"
+        alert.informativeText = "Read-only game file browser for macOS.\n\nGame folder\n\(backend.folder?.lastPathComponent ?? "Unavailable")"
         alert.alertStyle = .informational
         alert.runModal()
     }

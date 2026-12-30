@@ -170,9 +170,9 @@ async function refresh(){
     options(folder,data.items.map(item=>item.top_dir),"All folders");
     options(type,data.items.map(item=>item.ext||"*none"),"All types");
     applyFilters(previous);
-  }catch(e){
+  }catch{
     selected=null;data={items:[]};filtered=[];page=0;rows();
-    detail.replaceChildren(node("h2","Folder unavailable"),node("p",e.message,"note"));
+    detail.replaceChildren(node("h2","Folder unavailable"),node("p","Check the attached drive and folder permissions, then refresh.","note"));
   }finally{$("reloadFiles").disabled=false;}
 }
 function applyFilters(keep){
@@ -226,7 +226,7 @@ function overview(){
   if(narrowed)top.append(button("Clear filters",reset,null,"reset"));
   const archives=filtered.filter(x=>x.ext===".rpf");
   const sum=filtered.reduce((n,x)=>n+x.size_bytes,0);
-  detail.append(top,node("h2",narrowed?"Matching files":"Game files"),node("div",data.root,"path"));
+  detail.append(top,node("h2",narrowed?"Matching files":"Game files"),node("div",data.root?.split("/").pop()||"Game files","path"));
   const stats=node("div",undefined,"stats");
   for(const [label,value] of [["Files",fmt(filtered.length)],["Archives",fmt(archives.length)],["On disk",bytes(sum)]]){
     const block=node("div");block.append(node("span",label,"label"),node("b",value));stats.append(block);
@@ -288,12 +288,12 @@ async function preview(item){
     if(info.note)detail.append(node("p",info.note,"note"));
     if(info.text!==undefined)detail.append(node("pre",info.text||"Empty file"));
     const metadata=node("dl");
-    const facts=[["Location",data.root+"/"+item.rel_path],["Size",fmt(info.size)+" bytes"],["Modified",new Date(info.modified*1000).toLocaleString()]];
+    const facts=[["Relative path",item.rel_path],["Size",fmt(info.size)+" bytes"],["Modified",new Date(info.modified*1000).toLocaleString()]];
     if(info.width)facts.push(["Dimensions",fmt(info.width)+" × "+fmt(info.height)]);
     if(info.encoding)facts.push(["Text encoding",info.encoding.toUpperCase()]);
     for(const [k,v] of facts)metadata.append(node("dt",k),node("dd",v));
     detail.append(node("h3","File details"),metadata);
-  }catch(e){if(ticket===version)wait.textContent=e.message;}
+  }catch{if(ticket===version)wait.textContent="Unable to preview this file. Check access and refresh.";}
 }
 $("reloadFiles").onclick=refresh;
 $("prev").onclick=()=>{page--;rows();overview();};

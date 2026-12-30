@@ -9,8 +9,53 @@ enum OnlineName {
         return name.range(of: #"^[a-zA-Z0-9_-]{2,20}$"#, options: .regularExpression) == nil ? nil : name
     }
 
+    static func save(_ player: String, remember: Bool, in defaults: UserDefaults = .standard) {
+        if remember, let name = validated(player) { defaults.set(name, forKey: key) }
+        else { defaults.removeObject(forKey: key) }
+    }
+
     static func suggested(in defaults: UserDefaults = .standard) -> String {
         defaults.string(forKey: key).flatMap(validated) ?? "Player\(Int.random(in: 1000...9999))"
+    }
+}
+
+/// Existing aliases stay out of the visible text field until explicitly revealed.
+private final class AliasEntry: NSObject {
+    let field = NSTextField(string: "")
+    let remember = NSButton(checkboxWithTitle: "Remember name on this Mac", target: nil, action: nil)
+    private let saved: String?
+    var value: String { field.stringValue.isEmpty ? (saved ?? "") : field.stringValue }
+
+    init(defaults: UserDefaults) {
+        saved = defaults.string(forKey: OnlineName.key).flatMap(OnlineName.validated)
+        super.init()
+        field.placeholderString = saved == nil ? "Public name" : "Use saved name (hidden)"
+        if saved == nil { field.stringValue = OnlineName.suggested(in: defaults) }
+        remember.state = saved == nil ? .off : .on
+        remember.toolTip = "Uncheck and confirm a join to forget the launcher’s saved name. Online logs can still contain it."
+    }
+    func accessory() -> NSView {
+        let view = NSView(frame: NSRect(x: 0, y: 0, width: 310, height: 62))
+        field.frame = NSRect(x: 0, y: 34, width: saved == nil ? 310 : 232, height: 25)
+        view.addSubview(field)
+        if saved != nil {
+            let reveal = NSButton(title: "Show", target: self, action: #selector(revealName(_:)))
+            reveal.frame = NSRect(x: 234, y: 30, width: 76, height: 32)
+            view.addSubview(reveal)
+        }
+        remember.frame = NSRect(x: 0, y: 3, width: 305, height: 23)
+        view.addSubview(remember)
+        return view
+    }
+    @objc private func revealName(_ button: NSButton) {
+        guard let saved else { return }
+        if field.stringValue == saved {
+            field.stringValue = ""
+            button.title = "Show"
+        } else if field.stringValue.isEmpty {
+            field.stringValue = saved
+            button.title = "Hide"
+        } else { field.selectText(nil) }
     }
 }
 
@@ -74,24 +119,24 @@ enum CommunityClient {
 
         Single-player mods stay off. VI:MP runs under Wine and shows server menus with WebKit. The server sees your IP and player name and can send scripts. Join only servers you trust.
 
-        Choose a public name using 2–20 letters, numbers, underscores or hyphens. Ethanol remembers it on this Mac when you join.
+        Choose a public name using 2–20 letters, numbers, underscores or hyphens. Leave a hidden saved name unchanged to use it, or type another name.
         """
-        let name = NSTextField(string: OnlineName.suggested())
-        name.frame = NSRect(x: 0, y: 0, width: 290, height: 25)
-        name.placeholderString = "Public name"
-        dialog.accessoryView = name
+        let entry = AliasEntry(defaults: .standard)
+        dialog.accessoryView = entry.accessory()
         dialog.addButton(withTitle: "Join server")
         dialog.addButton(withTitle: "Cancel")
-        dialog.window.initialFirstResponder = name
+        dialog.window.initialFirstResponder = entry.field
         guard dialog.runModal() == .alertFirstButtonReturn else { return }
-        guard let player = OnlineName.validated(name.stringValue) else {
+        guard let player = OnlineName.validated(entry.value) else {
             let alert = NSAlert()
             alert.messageText = "Use 2–20 letters, numbers, hyphens or underscores."
             alert.runModal()
             return
         }
-        UserDefaults.standard.set(player, forKey: OnlineName.key)
         let id = UUID().uuidString
+        guard let join = OnlineLaunch(layer: Places.layer, address: address, player: player, session: id,
+                                      client: client, display: app.choices.onlineDisplayOptions) else { return }
+        OnlineName.save(player, remember: entry.remember.state == .on)
         let folder = root.appendingPathComponent("Sessions/\(id)")
         let roaming = root.appendingPathComponent("free-prefix/drive_c/users").appendingPathComponent(NSUserName())
             .appendingPathComponent("AppData/Roaming/ViMP/client")
@@ -99,13 +144,12 @@ enum CommunityClient {
             ["vimp-\(player).log", "vimp.log"].map { dir.appendingPathComponent($0) }
         }
         // Snapshot shared files before starting the process. A prior welcome must never count.
-        current = CommunitySession(address: address, logs: logs) { result in
+        let remember = CommunityResult.enabled()
+        current = CommunitySession(logs: logs) { result in
+            guard remember && CommunityResult.enabled() else { return }
             CommunityResult.save(result, address: address, version: server.version, client: client, root: CommunityClient.root)
         }
-        let args = ["--layer", Places.layer.path, "--address", address, "--name=\(player)", "--session", id,
-                    "--client", client.rawValue]
-            + app.choices.onlineDisplayOptions
-        app.game.start([], community: args)
+        app.game.start([], community: join)
     }
 
     nonisolated static func connection(_ log: String) -> String {
@@ -129,6 +173,10 @@ enum CommunityClient {
 // Short-lived local evidence for the same endpoint and version, never a server-provided badge.
 enum CommunityResult: String, Codable {
     case played, graphics, maps, version, declined
+    static let historyKey = "rememberServerHistory"
+    static func enabled(in defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: historyKey) && !CommandLine.arguments.contains("--directory-test")
+    }
     static let historyChanged = Notification.Name("Ethanol.communityHistoryChanged")
     struct Entry: Codable {
         let version: String, when: Date, result: CommunityResult
@@ -253,13 +301,12 @@ private struct CommunityProgress {
 /// Keep a cursor and partial line for each candidate. The first log with actual connection
 /// events takes precedence over a file that only records the mod loading.
 final class CommunitySession {
-    private let address: String, logs: [ClientLog], started = Date()
+    private let logs: [ClientLog], started = Date()
     private var ended: String?
     private var saved: CommunityResult?
     private let remember: (CommunityResult) -> Void
 
-    init(address: String, logs: [URL], remember: @escaping (CommunityResult) -> Void = { _ in }) {
-        self.address = address
+    init(logs: [URL], remember: @escaping (CommunityResult) -> Void = { _ in }) {
         self.logs = logs.map(ClientLog.init)
         self.remember = remember
     }
@@ -290,7 +337,7 @@ final class CommunitySession {
         } else {
             label = Date().timeIntervalSince(started) >= 180 ? "Still loading · Check the game window" : "Starting VI:MP"
         }
-        return "\(label)  ·  \(address)"
+        return label
     }
 
     private final class ClientLog {

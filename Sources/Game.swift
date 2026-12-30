@@ -228,7 +228,7 @@ final class Game: ObservableObject {
     // MARK: start
 
     /// `key` names the settings, so the speed of this run can be shown next to them later.
-    func start(_ options: [String], key: String = "", community: [String]? = nil) {
+    func start(_ options: [String], key: String = "", community: OnlineLaunch? = nil) {
         guard !busy else { return }
         if Portable.enabled {
             guard community == nil ? Portable.ready : Portable.onlineReady else {
@@ -246,12 +246,14 @@ final class Game: ObservableObject {
         try? fm.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !communityRun { try? fm.removeItem(at: Places.menuLink) }
         // A file, not a pipe: the game must outlive this app.
-        fm.createFile(atPath: output.path, contents: nil)
-        guard let out = try? FileHandle(forWritingTo: output) else { phase = .failed("The log folder can't be written to."); return }
+        guard let out = ClientPrivacy.openLog(output) else { phase = .failed("The log folder can't be written to."); return }
         let p = Process()
-        if let arguments = community, let client = Bundle.main.url(forResource: "community", withExtension: "py") {
+        p.standardInput = FileHandle.nullDevice
+        if let join = community, let client = Bundle.main.url(forResource: "community", withExtension: "py") {
             p.executableURL = Portable.enabled ? Portable.python : URL(fileURLWithPath: "/opt/homebrew/bin/python3")
-            p.arguments = ["-IB", client.path] + arguments
+            p.arguments = ["-IB", client.path] + join.arguments
+            do { p.standardInput = try join.input() }
+            catch { phase = .failed("Could not prepare the Online session."); return }
         } else if communityRun {
             phase = .failed("The VI:MP launcher is missing.")
             return
@@ -259,11 +261,8 @@ final class Game: ObservableObject {
             p.executableURL = URL(fileURLWithPath: "/bin/bash")
             p.arguments = [Places.layer.appendingPathComponent("run_with_eb_shim.sh").path] + (Portable.enabled ? Portable.storyOptions(options) : options)
         }
-        if Portable.enabled {
-            p.environment = Places.env.merging(Portable.environment()) { _, new in new }
-        }
-        // The launcher supplies its own FPS display, including in safe mode.
-        var environment = p.environment ?? Places.env
+        var environment = ClientPrivacy.childEnvironment()
+        if Portable.enabled { environment.merge(Portable.environment()) { _, new in new } }
         environment["LARP_PERF_OVERLAY"] = "0"
         environment["MTL_HUD_ENABLED"] = "0"
         environment["ETHANOL_SHADER_PANEL"] = "1"
@@ -272,7 +271,6 @@ final class Game: ObservableObject {
         environment["RUST_LOG"] = "info"
         p.environment = environment
         p.currentDirectoryURL = Places.layer
-        p.standardInput = FileHandle.nullDevice
         p.standardOutput = out
         p.standardError = out
         p.terminationHandler = { [weak self] p in
@@ -282,8 +280,8 @@ final class Game: ObservableObject {
         do { try p.run() } catch { phase = .failed("The launcher script could not be started."); return }
         try? out.close()
         process = p
-        if let args = community, let i = args.firstIndex(of: "--session"), i+1 < args.count {
-            presentation = OnlinePresentation(session: args[i+1])
+        if let join = community {
+            presentation = OnlinePresentation(session: join.session)
         } else if !communityRun {
             presentation = OnlinePresentation()
         }
@@ -370,7 +368,7 @@ final class Game: ObservableObject {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: runner).deletingLastPathComponent().appendingPathComponent("wineserver")
         p.arguments = ["-k"]
-        p.environment = Places.env.merging(["WINEPREFIX": prefix, "WINEARCH": "win64", "WINEMSYNC": "1", "WINEESYNC": "0", "SikarugirAppWine11": "1"]) { $1 }
+        p.environment = ClientPrivacy.childEnvironment().merging(["WINEPREFIX": prefix, "WINEARCH": "win64", "WINEMSYNC": "1", "WINEESYNC": "0", "SikarugirAppWine11": "1"]) { $1 }
         if Portable.enabled {
             p.environment?["DYLD_FALLBACK_LIBRARY_PATH"] = Portable.runtime.appendingPathComponent("free-wine/wswine.bundle/lib").path
         }
@@ -394,9 +392,7 @@ final class Game: ObservableObject {
 
     private func reason(_ code: Int32) -> String {
         let out = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
-        if out.contains("HOST-WATCHDOG]") { return "The graphics stopped responding, so the game was closed." }
-        if let l = out.components(separatedBy: "\n").last(where: { $0.contains("] ERROR: ") }), let r = l.range(of: "ERROR: ") { return String(l[r.upperBound...]) }
-        return "The game closed unexpectedly (code \(code))."
+        return ClientPrivacy.launchError(out, code: code, multiplayer: communityRun)
     }
 
     // MARK: looking things up
@@ -426,6 +422,7 @@ final class Game: ObservableObject {
         let p = Process(), pipe = Pipe()
         p.executableURL = URL(fileURLWithPath: "/bin/ps")
         p.arguments = ["-axo", "pid=,comm="]
+        p.environment = ClientPrivacy.childEnvironment()
         p.standardOutput = pipe
         guard (try? p.run()) != nil else { return [] }
         let d = pipe.fileHandleForReading.readDataToEndOfFile()

@@ -1,6 +1,6 @@
 # Before you run Ethanol
 
-Ethanol 2.4.0 is a **private, experimental Mac client** for review. It is an independent community project. The project claims no affiliation with or endorsement from Rockstar Games, Take-Two, Apple, Microsoft or the engine and multiplayer projects. Their names identify products and compatibility targets. Each component retains its own terms.
+Ethanol 2.4.1 is a **private, experimental Mac client** for review. It is an independent community project. The project claims no affiliation with or endorsement from Rockstar Games, Take-Two, Apple, Microsoft or the engine and multiplayer projects. Their names identify products and compatibility targets. Each component retains its own terms.
 
 ## Scope and trust
 
@@ -28,13 +28,17 @@ Service operators can receive network metadata such as your IP address. This tab
 
 **Use servers you trust.** The directory is a discovery tool. Presence in it carries no guarantee of safety, uptime, moderation or compatibility. Do not enter credentials or private details into server pages or chat. Do not reuse a sensitive identifier as your public name.
 
+Saving the name and keeping server history are optional. The launcher hides an existing saved name until you ask to see it. Public server listings can include their own addresses. The address shown in the directory is the selected server’s endpoint.
+
+For new sessions the client writes **log_upload=0** and **log_upload_previous=0** in the VI:MP configuration. These settings request that VI:MP skip current and prior log uploads. They cannot control other components or reverse any prior uploads. The player name and endpoint are still supplied to the multiplayer client. Server operators can record information they receive.
+
 Ethanol requests the VI:MP session with the Story add-ons and voice disabled. The multiplayer client still loads its own required modules. This does not certify compatibility with server rules or anti-cheat systems. Community servers can decline connections, require other builds, remove players or restrict access. Respect refusals and server policies. Ethanol offers no account or ban protection.
 
 ## Local data and reliability
 
 Back up important saves, settings and engine folders before testing. Keep your older app. This build can reuse prior Ethanol folders, selected engine files and Online data. Quit other Ethanol sessions before setup. A retry preserves mismatching Online files and existing runtime directories, so a failed installation may need attention. Avoid deleting shared profiles or caches to resolve setup errors.
 
-The browser is read-only. Story, Online, setup and the external engine can create or change settings, profiles, logs, downloads and caches. Local logs and session folders may include file paths, server addresses and player identifiers. See [storage and diagnostics](architecture.md) before sharing excerpts. Do not upload complete logs, game files, credentials, personal information or third-party binaries.
+The browser is read-only. Viewer metadata uses folder names and relative paths. File contents, folder names, the Finder picker and the explicit engine trust confirmation can still show personal information. Review screenshots before sharing them. Story, Online, setup and the external engine can create or change settings, profiles, logs, downloads and caches. Local logs and session folders may include file paths, server addresses and player identifiers. See [storage and diagnostics](architecture.md) before sharing excerpts. Do not upload complete logs, game files, credentials, personal information or third-party binaries.
 
 The app can crash, fail to start or lose unsaved progress. The [M5 measurements](performance.md) describe earlier test sessions. Performance varies with scene, version, settings, display mode, thermal conditions and other workloads. Generated-frame estimates have not been independently measured at the display. No minimum frame rate or stable 30 FPS is promised.
 

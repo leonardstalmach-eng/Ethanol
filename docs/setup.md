@@ -1,6 +1,6 @@
 # Set up Ethanol for Mac
 
-**Version 2.4.0 · Apple silicon · macOS 14 or later**
+**Version 2.4.1 · Apple silicon · macOS 14 or later**
 
 | Choose a tab | What you need | Where you finish |
 |---|---|---|
@@ -8,7 +8,7 @@
 | **Story** | Your complete game folder, Scarlett executable, compatible Ethanol Engine and Mac runtime | Open launcher |
 | **Online** | Story requirements plus the optional VI:MP download and a separate Online profile | Open Online |
 
-The [review ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.0) includes the viewer’s Python runtime. You can try Files offline. **The game and Ethanol Engine are separate requirements for play.** If you have neither a compatible engine folder nor a previous portable app with one inside, you can still use Files with your own archives.
+The [review ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.1) includes the viewer’s Python runtime. You can try Files offline. **The game and Ethanol Engine are separate requirements for play.** If you have neither a compatible engine folder nor a previous portable app with one inside, you can still use Files with your own archives.
 
 ## Install the client
 
@@ -111,7 +111,7 @@ Save your progress before using **Hold to Quit** in the launcher. Wait for the s
 
 1. Open **Online** to fetch the public VI:MP directory. Search by name, address or version. **Refresh** (⌘R) updates the directory. **Find a server** selects a suggested open listing with players and space. Selecting a row does not connect.
 2. Leave **Client** on **Auto**. It picks Beta (0.4.1-beta.2) for listed beta 1 and beta 2 sessions and Stable (0.4.0) otherwise. Choose **Stable** or **Beta** manually if required. Newer versions may be incompatible.
-3. Choose **Join**. Check the destination and choose a public name of 2–20 characters using A–Z, a–z, digits, underscores or hyphens. **Only join servers you trust.** The server receives your IP address and player name and can send scripts. Confirm with **Join server**.
+3. Choose **Join**. Check the destination and choose a public name of 2–20 characters using A–Z, a–z, digits, underscores or hyphens. An existing saved name stays hidden until you click **Show**. Leave the field unchanged to use it or type another name. **Only join servers you trust.** The server receives your IP address and player name and can send scripts. Confirm with **Join server**.
 4. Press **Return** or controller **A** at the game’s start screen. Look for **Joined** or **In game** in the Online window and wait for your character to appear. If the server menu closes unexpectedly, check the status before trying another listing.
 
 Online uses the launcher’s picture, resolution and upscaling settings. Voice, frame generation and Story mods stay off. Directory counts can change before you join.
@@ -120,7 +120,7 @@ Online uses the launcher’s picture, resolution and upscaling settings. Voice, 
 
 | Symptom | What to check |
 |---|---|
-| Python missing or Game Files won’t open | Use the prebuilt 2.4.0 ZIP. Only the default source build needs a separate Python installation. Quit and reopen Ethanol. Reconnect the drive and select the folder again. |
+| Python missing or Game Files won’t open | Use the prebuilt 2.4.1 ZIP. Only the default source build needs a separate Python installation. Quit and reopen Ethanol. Reconnect the drive and select the folder again. |
 | Browsing works but Play does not | Check steps 2–4, the required archives and write access to the engine folder. |
 | Runtime won’t install | Confirm the Apple image is version 3.0, open it in Finder and check for pending prompts. Check free space and internet access. |
 | Online returns to Setup | Check the runtime and use **Verify** in step 5. If the Online profile is missing, report it and keep your working Story profile intact. |
@@ -129,6 +129,10 @@ Online uses the launcher’s picture, resolution and upscaling settings. Voice, 
 
 ## Storage and privacy
 
-Ethanol remembers folder selections and your public name on this Mac. Runtime files, Story data, Online sessions and caches live under `~/Library/Application Support/Ethanol/`. Online reuses its own settings and shader cache between sessions. For seven days the server list uses local join history to show which sessions worked on this Mac. Logs are also written under `~/Library/Logs/Ethanol/`. Logs can contain paths, player names and addresses. Redact those details before sharing an error report.
+Ethanol remembers the folders you choose. **Remember name on this Mac** is off for a new player. Uncheck it and confirm a join to remove a previously saved launcher name. Cancel leaves it untouched. Your public name is visible to the server and can appear in the game and logs.
+
+**Remember servers** is off by default. Turn it on to use recent join results for suggestions. Turning it off hides existing results and stops recording new ones. It does not erase older records.
+
+Runtime files, Story data, Online sessions and caches live under `~/Library/Application Support/Ethanol/`. Online reuses its own settings and shader cache between sessions. Logs are also written under `~/Library/Logs/Ethanol/`. Logs can contain paths, player names and addresses. Redact those details before sharing an error report.
 
 **Copy AI prompt** puts a setup checklist on the clipboard. Review it before sharing it with an assistant. Copying alone sends nothing. Keep sign-ins, agreements and macOS approvals under your control.
