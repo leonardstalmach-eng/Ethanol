@@ -347,7 +347,7 @@ struct Main: View {
             }.onHover { dots.on = $0 }
             DragArea()
             CopyPromptButton { SetupPrompt.current() }
-            TextButton(title: choices.showFPS ? "FPS On" : "FPS Off", help: "Toggle the in-game Ethanol frame counter (⌘4)") {
+            TextButton(title: choices.showFPS ? "FPS On" : "FPS Off", help: game.metalStory ? "WinMac counter at launch. Use F10 during play." : "Toggle the in-game Ethanol frame counter (⌘4)") {
                 choices.showFPS.toggle()
             }.keyboardShortcut("4", modifiers: .command)
             TextButton(title: "Online", help: "Find a public VI:MP server (⌘3)") {
@@ -361,7 +361,11 @@ struct Main: View {
             } else {
             TextButton(title: "Logs", help: "Show the log files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Places.logs]) }
             }
-            TextButton(title: "Settings", help: "Open the game's settings file") { NSWorkspace.shared.open(Places.settings) }
+            if game.metalStory {
+                TextButton(title: "Engine", help: "Show the Story engine in Finder") { NSWorkspace.shared.open(MetalStory.root) }
+            } else {
+                TextButton(title: "Settings", help: "Open the game's settings file") { NSWorkspace.shared.open(Places.settings) }
+            }
             TextButton(title: look.white ? "Black" : "White", help: "Swap black and white") { choices.white.toggle() }
         }
         .padding(.leading, 18).padding(.trailing, 16).frame(height: 48)
@@ -378,9 +382,11 @@ struct Main: View {
     private var left: String {
         if let shaders = game.shaderStatus { return shaders.heading }
         switch game.phase {
+        case .ready where game.metalStory && !game.needsSetup: return "Story  ·  WinMac 0.1.22"
         case .ready: return game.needsSetup ? "GTA VI  ·  Setup required" : "GTA VI  ·  Ready"
         case .starting: return "Starting"
         case .stopping: return "Closing"
+        case .running where game.metalRun: return "Story  ·  Frames per second"
         case .running: return "Frames per second"
         case .failed(let why): return why
         }
@@ -390,6 +396,7 @@ struct Main: View {
             return (shaders.count.map { "\($0) in queue  ·  " } ?? "") + shaders.time(game.clock)
         }
         switch game.phase {
+        case .ready where game.metalStory: return "F10 for in-game settings"
         case .ready where choices.safe: return "Safe mode · Optional mods off"
         case .ready: return game.last.map { "Last run \(String(format: "%.1f", $0.fps)) FPS, \($0.minutes) min" }
         case .running:
@@ -403,7 +410,10 @@ struct Main: View {
         switch game.heat { case .nominal: return "cool"; case .fair: return "warm"; case .serious: return "hot"; default: return "very hot" }
     }
 
-    private var cards: some View {
+    @ViewBuilder private var cards: some View {
+        if game.metalStory { metalCards } else { legacyCards }
+    }
+    private var legacyCards: some View {
         let c = choices, safe = c.safe
         return VStack(spacing: 12) {
             HStack(spacing: 12) {
@@ -426,6 +436,24 @@ struct Main: View {
                 Card(title: "Menu", value: safe ? "OFF" : c.menu.name, steps: Portable.enabled ? 2 : 3, at: safe ? 0 : c.menu.rawValue, fill: false) { c.menu = Menu(rawValue: $0) ?? .off }
                     .help("Single-player only. Open Ethanol or Funny Menu with M or F4. Online keeps both off.")
             }.modifier(Locked(on: safe))
+        }
+    }
+
+    private var metalCards: some View {
+        let c = choices
+        let fgAvailable = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 && c.scale != 0
+        return VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Card(title: "Profile", value: c.safe ? "SAFE" : "NORMAL", steps: 2, at: c.safe ? 1 : 0, fill: false) { c.safe = $0 == 1 }
+                Card(title: "Resolution", value: ["720P", "936P", "1080P", "1440P"][c.safe ? 0 : c.size], steps: 4, at: c.safe ? 0 : c.size, fill: true) { c.size = $0 }.modifier(Locked(on: c.safe))
+                Card(title: "MetalFX", value: Choices.scales[c.safe ? 1 : c.scale].0, steps: 4, at: c.safe ? 1 : c.scale, fill: false) { c.scale = $0 }.modifier(Locked(on: c.safe))
+                Card(title: "Frame generation", value: fgAvailable && !c.safe && c.frameGen ? "2X" : "OFF", steps: 2, at: fgAvailable && !c.safe && c.frameGen ? 1 : 0, fill: false) { c.frameGen = $0 == 1 }.modifier(Locked(on: c.safe || !fgAvailable))
+            }
+            HStack(spacing: 12) {
+                ForEach(["People", "Traffic", "Draw distance", "Story mods"], id: \.self) { name in
+                    Card(title: name, value: name == "Story mods" ? "OFF" : "100%", steps: 2, at: name == "Story mods" ? 0 : 1, fill: true) { _ in }.disabled(true)
+                }
+            }
         }
     }
     /// The list lies over the cards, its lower edge in line with theirs. A click anywhere else closes it.

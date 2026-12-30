@@ -20,7 +20,7 @@ bin="$app/Contents/MacOS/Ethanol"
 xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 Sources/*.swift \
     -framework AppKit -framework SwiftUI -framework AVFoundation \
     -framework AVKit -framework CoreVideo -framework WebKit -o "$bin"
-cp lists.json presets.json community.py install_online.py runtime_setup.py "$res/"
+cp lists.json presets.json community.py install_online.py runtime_setup.py engine_setup.py "$res/"
 cp viewer/rpf9/{portable,disk_inventory}.py "$res/rpf9-studio/rpf9/"
 cp viewer/rpf9/ui/portable.html "$res/rpf9-studio/rpf9/ui/"
 cp LICENSE THIRD_PARTY.md "$res/"

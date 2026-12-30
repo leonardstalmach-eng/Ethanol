@@ -116,18 +116,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // but spend animation frames only when the launcher is in the foreground.
     func applicationDidResignActive(_ n: Notification) { matrix.visible = false }
     func windowDidChangeOcclusionState(_ n: Notification) { matrix.visible = NSApp.isActive && window.occlusionState.contains(.visible) }
-    func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { files == nil && !(game.busy && (over.linked || choices.showFPS)) }
+    func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { files == nil && !(game.busy && (game.metalRun || over.linked || choices.showFPS)) }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows v: Bool) -> Bool { if let files { files.reveal() } else if !v { window.makeKeyAndOrderFront(nil) }; return true }
     func applicationSupportsSecureRestorableState(_ a: NSApplication) -> Bool { true }
 
     @objc private func showAbout() {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
-        let credits = NSMutableAttributedString(string: "Built on VODKA\n", attributes: [
+        let credits = NSMutableAttributedString(string: "Story powered by WinMac · Legacy integration built on VODKA\n", attributes: [
             .font: NSFont.boldSystemFont(ofSize: 13), .foregroundColor: NSColor.labelColor,
             .paragraphStyle: paragraph
         ])
-        credits.append(NSAttributedString(string: "With thanks to the VODKA contributors\nskuza-oss/vodka · GPL-3.0", attributes: [
+        credits.append(NSAttributedString(string: "With thanks to sahib453 and the WinMac and VODKA contributors\nskuza-oss/vodka · GPL-3.0", attributes: [
             .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: paragraph
         ]))

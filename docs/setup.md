@@ -1,14 +1,14 @@
 # Set up Ethanol for Mac
 
-**Version 2.4.1 · Apple silicon · macOS 14 or later**
+**Version 2.5.0 · Apple silicon · macOS 14 or later**
 
 | Choose a tab | What you need | Where you finish |
 |---|---|---|
 | **Files** | A local folder with one or more readable `.rpf` archives | Browse files |
-| **Story** | Your complete game folder, Scarlett executable, compatible Ethanol Engine and Mac runtime | Open launcher |
-| **Online** | Story requirements plus the optional VI:MP download and a separate Online profile | Open Online |
+| **Story** | Complete local game, Scarlett and Apple’s Game Porting Toolkit 4.0 beta 4. Setup downloads WinMac for you. | Open launcher |
+| **Online** | Complete local game, Scarlett, compatible legacy Ethanol Engine, Toolkit 3.0 runtime, VI:MP and a separate Online profile | Open Online |
 
-The [Mac ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.1) includes the viewer’s Python runtime. You can try Files offline. **The game and Ethanol Engine are separate requirements for play.** If you have neither a compatible engine folder nor a previous portable app with one inside, you can still use Files with your own archives.
+The [Mac ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.5.0) includes Python. Files works offline. **Automatic Story installation** targets Apple silicon, macOS 15+, 16 GB of memory or more and Rosetta 2. Allow 4 GB of free space for setup, plus space for game files, shaders and saves. The launcher and Files still support macOS 14.
 
 ## Install the client
 
@@ -24,6 +24,8 @@ The [Mac ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.1
 ## Connect your files
 
 ### 1. Game folder
+
+In Story you can drop the game folder and Scarlett together, in either order. The checkbox controls the automatic 62 MB download from GitHub. Turn it off to prepare files offline.
 
 Drop the folder containing your `.rpf` files on the central panel or click **Choose folder**. You can also select the parent of the `App` folder, or drop an individual `.rpf` to connect its containing folder. Keep the drive connected. Select a dedicated game folder because the viewer lists other files inside it too.
 
@@ -42,7 +44,22 @@ For **Story** or **Online**, Setup looks for `common.rpf`, `data.rpf`, `audio.rp
 
 Ethanol looks for `game_scarlett_master.exe` beside the archives. If this step remains visible, drop your existing executable into Setup or click **Choose Scarlett**. Only use files you trust. Changing folders can clear a previous executable selection.
 
-### 3. Engine
+### 3. Automatic Story setup
+
+Ethanol checks the game folder for the required archives and three companion libraries (`XboxBvhBuilder.dll`, `libHttpClient.GDK.dll` and `Bink2Scarlett.dll`). Keep the full original layout, including metadata and data folders. If a library is missing, reconnect your complete game installation. Never substitute DLLs from unrelated downloads.
+
+1. With **Download WinMac** enabled, Setup downloads and verifies [WinMac 0.1.22 and its Wine engine](https://github.com/sahib453/WinMac/releases/tag/v0.1.22) as soon as both inputs are connected. This download contains no game. Installation waits for you.
+2. Select **Get from Apple**, complete Apple’s sign-in if requested and save **Game Porting Toolkit 4.0 beta 4** in Downloads. The filename should be `Game_Porting_Toolkit_4.0_beta_4.dmg`. Ethanol watches for it. If you have the image elsewhere, use **Choose DMG**. This build checks the exact image version.
+3. Choose **Install WinMac**. This also downloads either missing package if automatic download was off. Review system prompts and allow the installation to finish. You can eject the Apple images afterwards. If Rosetta is missing, follow [Apple’s installation instructions](https://support.apple.com/en-us/102527) and retry.
+4. Choose **Open launcher** and **Play**. The first launch may spend several minutes preparing shaders. Press Return yourself at the start screen. Use **F10** for in-game options. The launcher requests full population, traffic and draw distance, with Story mods off. Frame generation requires macOS 26+ and scaling. Change the engine FPS display before launch or use F10 while playing.
+
+<img src="images/story-engine.png" width="560" alt="Story engine step with the Apple toolkit download and disk image options">
+
+**Already have GPTK 3.0?** Choose **Try GPTK 3** on the Engine step to use Apple’s original 3.0 image instead. Both paths reached the start screen in isolated M5 tests. That result does not compare game performance. [WinMac recommends 4.0 beta 3 or newer](https://github.com/sahib453/WinMac/blob/v0.1.22/docs/macos.md) and warns of possible startup and graphics issues with 3.0. Ethanol supports the exact **4.0 beta 4** image on the default path. If 3.0 stalls, choose **Setup → Story → Engine → Try GPTK 4**. You can keep both installations. Each needs its own free space, saves and shader cache.
+
+WinMac keeps its own saves and settings under `~/Library/Application Support/Ethanol/Library/WinMac-0.1.22/target/wineprefix-play`. For the experimental version, look under `WinMac-0.1.22-GPTK3` instead. A previous engine’s saves remain separate. Use **Setup → Story → Engine** to switch engines. WinMac does not provide the legacy menu or VI:MP. You are done with Story setup.
+
+### 3a. Existing Ethanol Engine for Online or legacy Story
 
 The engine runs the game. The Mac runtime in the next step provides its Windows environment. You need both.
 
@@ -73,7 +90,7 @@ Keep the engine’s other dependencies together. A recognized layout is only a b
 
 </details>
 
-### 4. Runtime
+### 4. Runtime for the legacy engine only
 
 Keep at least **3 GiB free** for installation, plus space for the disk image, game, engine, shader caches and saves. Close the game first.
 
@@ -94,7 +111,7 @@ Keep at least **3 GiB free** for installation, plus space for the disk image, ga
 This step appears in **Online**. Select **Download** to fetch about 32 MB from VI:MP. Ethanol checks the Stable and Beta clients and the Mac menu helper against known release checksums. When the checkmark appears, choose **Open Online** to open the server list. To recheck your files, click the Online progress step and select **Verify**. The installer preserves conflicting files and reports the error.
 
 
-## Play and stop
+## Play and stop with the legacy engine
 
 Choose **NORMAL** under **Preset**, set **Picture** to **Window** and click **Play**. Return also starts the game from the launcher. Allow time for shader compilation. The queue can grow again as the game discovers more work. For measured frame rates and preset tradeoffs, see [Performance on the M5](performance.md).
 
@@ -120,9 +137,10 @@ Online uses the launcher’s picture, resolution and upscaling settings. Voice, 
 
 | Symptom | What to check |
 |---|---|
-| Python missing or Game Files won’t open | Use the prebuilt 2.4.1 ZIP. Only the default source build needs a separate Python installation. Quit and reopen Ethanol. Reconnect the drive and select the folder again. |
-| Browsing works but Play does not | Check steps 2–4, the required archives and write access to the engine folder. |
-| Runtime won’t install | Confirm the Apple image is version 3.0, open it in Finder and check for pending prompts. Check free space and internet access. |
+| Python missing or Game Files won’t open | Use the prebuilt 2.5.0 ZIP. Only the default source build needs a separate Python installation. Quit and reopen Ethanol. Reconnect the drive and select the folder again. |
+| Browsing works but Play does not | Check Scarlett and your complete game folder. Follow step 3 for WinMac or steps 3a–4 for the legacy engine. |
+| WinMac won’t install | Confirm that the selected toolkit matches your Apple image, then check Rosetta, macOS 15+, 16 GB of memory and 4 GB free. Retry with **Install WinMac**. Keep the existing installation and saves. |
+| Legacy runtime won’t install | Confirm the Apple image is version 3.0, open it in Finder and check for pending prompts. Check free space and internet access. |
 | Online returns to Setup | Check the runtime and use **Verify** in step 5. If the Online profile is missing, report it and keep your working Story profile intact. |
 | Join is disabled | Wait for refresh to finish. Choose a listing with space and no lock. **Missing** means the selected client is unavailable. |
 | Join fails | **Version** indicates a client mismatch. **Maps** requires a separate map download flow. **Blocked** means the server rejected the Mac graphics driver. **Declined** means the server refused the connection. Choose a compatible server. |

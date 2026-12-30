@@ -1,6 +1,6 @@
 # Before you run Ethanol
 
-Ethanol 2.4.1 is an **experimental Mac client**. It is an independent community project. The project claims no affiliation with or endorsement from Rockstar Games, Take-Two, Apple, Microsoft or the engine and multiplayer projects. Their names identify products and compatibility targets. Each component retains its own terms.
+Ethanol 2.5.0 is an **experimental Mac client**. It is an independent community project. The project claims no affiliation with or endorsement from Rockstar Games, Take-Two, Apple, Microsoft or the engine and multiplayer projects. Their names identify products and compatibility targets. Each component retains its own terms.
 
 ## Scope and trust
 
@@ -8,6 +8,7 @@ Ethanol 2.4.1 is an **experimental Mac client**. It is an independent community 
 - Supply only files you are authorized to use. Check the terms for your game, platform, toolkit, engine, mods and server before use. Review agreements and approvals yourself. The viewer reads metadata and supported loose files. It does not decrypt or extract protected archives.
 - The release targets Apple silicon Macs on macOS 14 or later. That is the client’s deployment target. The compatible OS range for a given engine and runtime may be narrower. No Intel Mac or Windows client is included.
 - The app inside the ZIP is **ad hoc signed and unnotarized**. A matching checksum confirms the ZIP matches the published digest. Neither the digest nor ad hoc signing proves who built the app or that it is safe. If macOS refuses to open it, follow [Apple’s guidance](https://support.apple.com/en-us/102445). Keep Gatekeeper and other protections enabled. Review the source and build locally if preferred.
+- WinMac for Story requires macOS 15+, 16 GB or more, Rosetta 2 and the Apple 4.0 beta 4 image by default. **Try GPTK 3** opts into a separate experimental profile using the Apple 3.0 image. The earlier benchmarks apply to the legacy engine.
 - Linking an engine gives it the opportunity to execute scripts and native code as your user when you play. File names, version checks and folder structure cannot authenticate it. Only use trusted copies. A separate Wine profile keeps data organized, **without providing a security sandbox**.
 
 ## What connects to the internet
@@ -16,8 +17,10 @@ Ethanol 2.4.1 is an **experimental Mac client**. It is an independent community 
 |---|---|
 | Browse files | The viewer uses a temporary session on `127.0.0.1` on this Mac. The browsing path needs no internet connection. |
 | Copy AI prompt | Writes a checklist to the clipboard. Pasting it into a third-party assistant may share that text with its provider. Review the text and any permissions you grant. |
-| Get from Apple | Opens [Apple Developer downloads](https://developer.apple.com/download/all/?q=Game%20Porting%20Toolkit%203.0). Apple handles sign-in and the toolkit download. |
-| Install runtime | Uses the Apple image you select. Downloads Wine and a template from Sikarugir on GitHub and an SDK package from Microsoft’s NuGet feed. The three pinned archives total about 431 MB, separate from the Apple image and Rosetta. |
+| Connect Story files | The checked download option fetches two [WinMac release assets](https://github.com/sahib453/WinMac/releases/tag/v0.1.22) from GitHub, about 62 MB. Uncheck it before connecting to defer network access. Installation also retrieves any missing assets. |
+| Get from Apple for Story | Opens [Apple Developer downloads](https://developer.apple.com/download/all/?q=Game%20Porting%20Toolkit%204.0%20beta%204) for the 4.0 beta 4 image or the selected 3.0 experiment. |
+| Get from Apple for the legacy engine | Opens [Apple Developer downloads](https://developer.apple.com/download/all/?q=Game%20Porting%20Toolkit%203.0). Apple handles sign-in and the toolkit download. |
+| Install legacy runtime | Uses the Apple image you select. Downloads Wine and a template from Sikarugir on GitHub and an SDK package from Microsoft’s NuGet feed. The three pinned archives total about 431 MB, separate from the Apple image and Rosetta. |
 | Download or verify Online | Checks local files and retrieves missing supported release files from `updates.vimp.app`. A fresh download is about 32 MB. Versions and expected hashes are pinned in the client. |
 | Open or refresh Online | Requests the server list from `masterlist.vimp.app`. Listings, occupancy and reported versions are third-party data. |
 | Join server | Starts a separate multiplayer client and connects to the selected community server. The server sees your network address and public name, and may supply scripts, pages or other resources. |

@@ -604,17 +604,18 @@ final class MenuPanel {
 
     /// Looks for the plugin while a game runs.
     private func follow() {
-        if game.busy, !game.communityRun, game.phase != .stopping {
+        if game.busy, !game.communityRun, !game.metalRun, game.phase != .stopping {
             guard timer == nil else { return }
             let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.link.tryConnect() }
             t.tolerance = 0.5
             RunLoop.main.add(t, forMode: .common)
             timer = t
         } else {
+            let timerWasRunning = timer != nil && !game.busy && !game.communityRun && !game.metalRun
             timer?.invalidate(); timer = nil
             link.drop()
             gamePid = nil
-            if !game.busy && !game.communityRun { try? FileManager.default.removeItem(at: Places.menuLink) }
+            if timerWasRunning { try? FileManager.default.removeItem(at: Places.menuLink) }
             update()
         }
     }

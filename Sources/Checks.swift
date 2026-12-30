@@ -143,6 +143,7 @@ enum Checks {
               Portable.resolve(dir)?.path == fixture.path && !Portable.missing(fixture).isEmpty,
               "Portable setup recognizes the App folder and allows partial browsing only")
         check(Portable.engineProblem(fixture) != nil, "game folder alone cannot act as an engine")
+        gameSelection(dir, fixture, gameExe, d)
         for file in Portable.engineFiles + ["ethanol/runtime/shader-replace/fixture"] {
             let item = dir.appendingPathComponent("Test Engine").appendingPathComponent(file)
             try? fm.createDirectory(at: item.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -174,6 +175,68 @@ enum Checks {
             try? fm.copyItem(at: engineFixture, to: dir.appendingPathComponent("Engine-" + String(version)))
         }
         check(EngineImport.suggested(in: dir)?.lastPathComponent == "Engine-12", "suggest the newest complete prior engine")
+        var metalSetup = SetupState(python: true, folder: true, complete: true, exe: true, autoStory: true)
+        check(metalSetup.next(.story) == .engine && !metalSetup.steps(.story).contains(.runtime),
+              "WinMac includes its own runtime")
+        metalSetup.metal = true
+        check(metalSetup.next(.story) == .finish && metalSetup.next(.online) == .engine,
+              "WinMac cannot satisfy Online setup")
+        metalSetup.engine = true
+        check(metalSetup.next(.online) == .runtime && metalSetup.next(.story) == .finish,
+              "WinMac and an Online engine can coexist")
+        let managedPrompt = SetupPrompt.standalone(folder: nil, engine: false, autoStory: true)
+        check(managedPrompt.contains("WinMac") && managedPrompt.contains("4.0 beta 4") &&
+              !managedPrompt.contains("Microsoft") && !managedPrompt.contains("3.0") && !managedPrompt.contains(dir.path),
+              "managed Story prompt avoids legacy toolkit and paths")
+        let experimental = SetupPrompt.standalone(folder: nil, engine: false, autoStory: true, toolkit3: true)
+        check(experimental.contains("3.0 (experimental") && !experimental.contains("4.0 beta") &&
+              MetalStory.location(toolkit3: true) != MetalStory.location(toolkit3: false),
+              "toolkit 3 and 4 have independent Story profiles and setup prompts")
+        let split = dir.appendingPathComponent("My file & other/game_scarlett_master.exe")
+        let env = MetalStory.environment(root: dir, folder: fixture, executable: split,
+                                        options: ["--res", "1920x1080", "--scale", "0.58", "--menu"], showFPS: false)
+        check(env["WINMAC_PREWARM"] == "0" && env["WINMAC_GAME_DIR"]?.hasSuffix("\\App") == true &&
+              MetalStory.arguments(root: dir, executable: split).last == split.path,
+              "WinMac uses both selected paths as data when Scarlett is separate")
+        check(env["WINMAC_CROWD_DENSITY"] == "1" && env["WINMAC_TRAFFIC_DENSITY"] == "1" &&
+              env["WINMAC_DRAW_SCALE"] == "1" && env["WINMAC_KEYS"] == "" && env["WINMAC_MODS"] == "0",
+              "WinMac preserves street population and manual input")
+        check(env["WINMAC_OUTPUT"] == "1920x1080" && env["WINMAC_UPSCALER_MODE"] == "balanced" &&
+              env["WINMAC_METALFX_FG"] == "0" && env["WINMAC_METAL_FPS_OVERLAY"] == "0",
+              "WinMac respects the picture and HUD settings")
+        let same = MetalStory.environment(root: dir, folder: fixture, executable: gameExe, options: ["--safe-profile"], showFPS: true)
+        check(same["WINMAC_PREWARM"] == nil && same["WINMAC_OUTPUT"] == "1280x720" &&
+              same["WINMAC_SAVES_FOLDER"] == "0" && same["WINEPREFIX"] == dir.appendingPathComponent("target/wineprefix-play").path,
+              "WinMac uses an isolated profile, automatic shader preparation and 720p safe mode")
+        check(!MetalStory.complete(at: fixture), "the game alone cannot satisfy WinMac setup")
+        let subfolder = dir.appendingPathComponent("Separate Scarlett")
+        try? fm.createDirectory(at: subfolder, withIntermediateDirectories: false)
+        let secondExe = subfolder.appendingPathComponent(Portable.exeName)
+        try? Data("MZsecond".utf8).write(to: secondExe)
+        check(StoryInputs.missing(in: fixture).count == 3, "missing title libraries are detected before download")
+        for library in StoryInputs.libraries { try? Data("fixture".utf8).write(to: fixture.appendingPathComponent(library)) }
+        check(StoryInputs.missing(in: fixture).isEmpty, "title libraries are taken from the game folder")
+        var input: StoryInputs? = try? StoryInputs(folder: fixture, file: secondExe, parent: dir)
+        if let file = input?.executable {
+            let parent = file.deletingLastPathComponent()
+            check(file.resolvingSymlinksInPath() == secondExe.resolvingSymlinksInPath() &&
+                  StoryInputs.libraries.allSatisfy {
+                      let target = parent.appendingPathComponent($0).resolvingSymlinksInPath()
+                      return target.path == fixture.appendingPathComponent($0).resolvingSymlinksInPath().path && Portable.nonempty(target)
+                  } && parent.path != fixture.path,
+                  "split Scarlett input gets a private view with game libraries")
+            input = nil
+            check(!fm.fileExists(atPath: parent.path) && Portable.executable(secondExe) && Portable.executable(gameExe) &&
+                  StoryInputs.missing(in: fixture).isEmpty, "cleaning up split inputs preserves original files")
+        } else { check(false, "split game layout could not be prepared") }
+        let adjacent = try? StoryInputs(folder: fixture, file: gameExe, parent: dir)
+        check(adjacent?.executable == gameExe, "a complete install launches directly")
+        let metalLog = dir.appendingPathComponent("metal-frame.log")
+        let sample = "\u{1B}[2m2026-12-30T19:00:11.120000Z\u{1B}[0m INFO winmac_gpu::metal: metal frame summary frame=50 \u{1B}[3mfps\u{1B}[0m=29.40 frame_ms=34.0\n"
+        try? Data(sample.utf8).write(to: metalLog)
+        let readings = LogTail(metalLog).more()
+        check(readings.count == 1 && readings.first?.fps == 29.4 && readings.first?.completeCityWindow == false,
+              "WinMac console color and summary lines produce a reading without a gameplay claim")
         let fresh = SetupPrompt.standalone(folder: nil, engine: false)
         check(fresh.contains("→ Story") && fresh.contains("Choose folder") && fresh.contains(Portable.exeName) &&
               fresh.contains("Use existing") && fresh.contains("Choose engine") && fresh.contains("older Ethanol.app") &&
@@ -289,6 +352,38 @@ enum Checks {
         menu()
         print(failed == 0 ? "all fine" : "\(failed) failed")
         return failed == 0 ? 0 : 1
+    }
+
+    private static func gameSelection(_ dir: URL, _ folder: URL, _ adjacent: URL, _ prefs: UserDefaults) {
+        let separate = dir.appendingPathComponent("Separate").appendingPathComponent(Portable.exeName)
+        let newFolder = dir.appendingPathComponent("Other installation")
+        let invalid = newFolder.appendingPathComponent(Portable.exeName)
+        for path in [separate.deletingLastPathComponent(), newFolder] {
+            try? FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+        }
+        try? Data("MZ".utf8).write(to: separate)
+        try? Data("RPF9".utf8).write(to: newFolder.appendingPathComponent("data.rpf"))
+        try? Data("bad".utf8).write(to: invalid)
+        for urls in [[dir, separate], [separate, dir]] {
+            let pair = GameSelection(pair: urls)
+            check(pair?.folder.path == folder.path && pair?.executable == separate,
+                  "paired drop prioritizes explicit Scarlett with \(urls[0] == dir ? "folder" : "executable") first")
+        }
+        GameSelection(folder: dir, previousFolder: nil, previousFile: separate)?.save(to: prefs)
+        check(prefs.string(forKey: "gameFile") == separate.path && prefs.string(forKey: "gameFolder") == folder.path,
+              "first folder keeps an independently selected Scarlett")
+        check(GameSelection(folder: folder, previousFolder: folder, previousFile: separate)?.executable == separate,
+              "reselecting the same folder preserves the user's executable")
+        for pair in [[dir, invalid], [dir, newFolder], [separate, adjacent], [dir, adjacent, separate]] {
+            GameSelection(pair: pair)?.save(to: prefs)
+        }
+        check(prefs.string(forKey: "gameFile") == separate.path && prefs.string(forKey: "gameFolder") == folder.path,
+              "invalid or ambiguous drops leave both selections intact")
+        GameSelection(folder: newFolder, previousFolder: folder, previousFile: separate)?.save(to: prefs)
+        check(prefs.string(forKey: "gameFolder") == newFolder.path && prefs.object(forKey: "gameFile") == nil,
+              "changing installations clears a stale Scarlett when the new executable is invalid")
+        check(GameSelection(folder: folder, previousFolder: newFolder, previousFile: separate)?.executable?.path == adjacent.path,
+              "switching folders auto-detects the new installation's own Scarlett")
     }
 
     private static func performance(_ dir: URL) {

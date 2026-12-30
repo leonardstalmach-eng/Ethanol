@@ -89,9 +89,13 @@ enum Portable {
         CommunityBuild.allCases.allSatisfy { $0.available(in: mp) } &&
         fm.isExecutableFile(atPath: mp.appendingPathComponent("0.4.0/nui-local/vimp-nui-host").path)
     }
-    static var ready: Bool { hasPython && hasGame && hasRuntime && hasEngine }
+    static var ready: Bool {
+        hasPython && hasGame && (MetalStory.selected ?
+            MetalStory.installed && directory.map { StoryInputs.missing(in: $0).isEmpty } == true :
+            hasRuntime && hasEngine)
+    }
     static var hasOnlineProfile: Bool { nonempty(mp.appendingPathComponent("free-prefix/system.reg")) }
-    static var onlineReady: Bool { ready && onlineFiles && hasOnlineProfile }
+    static var onlineReady: Bool { hasPython && hasGame && hasEngine && hasRuntime && onlineFiles && hasOnlineProfile }
 
     static func environment() -> [String:String] {
         var env = ["ETHANOL_PORTABLE_HOME": root.path, "ETHANOL_PYTHON": python.path,
@@ -137,10 +141,15 @@ enum SetupStep: String, CaseIterable {
 struct SetupState {
     var python = false, folder = false, complete = false, exe = false, engine = false
     var runtime = false, profile = false, clients = false
+    var metal = false
+    var autoStory = false
     func steps(_ mode: SetupMode) -> [SetupStep] {
         var list: [SetupStep] = python ? [] : [.python]
         list.append(.folder)
-        if mode != .files { list += [.exe, .engine, .runtime] }
+        if mode != .files {
+            list += [.exe, .engine]
+            if mode != .story || (!metal && !autoStory) { list.append(.runtime) }
+        }
         if mode == .online { list.append(.clients) }
         return list
     }
@@ -149,7 +158,7 @@ struct SetupState {
         case .python: return python
         case .folder: return folder && (mode == .files || complete)
         case .exe: return exe
-        case .engine: return engine
+        case .engine: return mode == .story && (autoStory || metal) ? metal : engine
         case .runtime: return runtime && (mode != .online || profile)
         case .clients: return clients
         case .finish: return next(mode) == .finish
@@ -168,6 +177,56 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var step: SetupStep = .folder
     @Published private(set) var state = SetupState()
     @Published var dmg: URL?
+    @Published var metalImage: URL?
+    @Published var toolkit3 = MetalStory.toolkit3
+    var toolkitVersion: String { toolkit3 ? "3.0" : "4.0 beta 4" }
+    var candidate: URL { MetalStory.location(toolkit3: toolkit3) }
+    var candidateInstalled: Bool { MetalStory.supported && MetalStory.complete(at: candidate) }
+    func switchToolkit() {
+        guard metalStep, !active else { return }
+        toolkit3.toggle()
+        metalImage = nil
+        refresh()
+        selectStep(.engine)
+    }
+    @Published var autoDownload = UserDefaults.standard.object(forKey: "autoStoryDownload") as? Bool ?? true {
+        didSet { if !picture { UserDefaults.standard.set(autoDownload, forKey: "autoStoryDownload") } }
+    }
+    @Published var prepared = false
+    private var tryingMetal = false
+    func offerMetal() {
+        tryingMetal = true
+        refresh()
+        selectStep(.engine)
+    }
+    @Published var fetchingMetal = false
+    var metalStep: Bool { mode == .story && step == .engine && (state.autoStory || state.metal) }
+    var autoOffer: Bool { mode == .story && state.autoStory && !state.metal && suggestion == nil }
+    private func gameAttached() {
+        advance()
+        if !picture && autoDownload && autoOffer && step == .engine && !prepared && !candidateInstalled {
+            downloadStory()
+        }
+    }
+    func downloadStory() {
+        guard metalStep, !active, state.python, !picture else { return }
+        guard !candidateInstalled else { useMetal(); return }
+        fetchingMetal = true
+        run("engine_setup", ["--dest", candidate.path])
+    }
+    func installStory() {
+        guard metalStep, let metalImage, !active, !picture else { return }
+        stopWatching()
+        fetchingMetal = false
+        run("engine_setup", ["--dest", candidate.path, "--dmg", metalImage.path])
+    }
+    func useMetal() {
+        guard candidateInstalled else { message = "Check your Story engine installation."; return }
+        tryingMetal = false
+        UserDefaults.standard.set(toolkit3, forKey: "storyGPTK3")
+        UserDefaults.standard.set(true, forKey: "winMacStory")
+        advance()
+    }
     @Published var message = ""
     @Published var active = false
     @Published var agreed = false
@@ -189,11 +248,20 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         state = SetupState(python: Portable.hasPython, folder: browse, complete: missing.isEmpty,
                            exe: game.map(Portable.executable) == true, engine: Portable.hasEngine,
                            runtime: runtime, profile: Portable.hasOnlineProfile, clients: Portable.onlineFiles)
+        state.metal = MetalStory.selected && toolkit3 == MetalStory.toolkit3 && candidateInstalled
+        state.autoStory = MetalStory.supported && (!state.engine || MetalStory.selected || tryingMetal)
         suggestion = state.engine ? nil : EngineImport.suggested(in: Portable.root)
+        if mode == .story && state.autoStory && (suggestion == nil || state.metal || tryingMetal),
+           let folder, missing.isEmpty {
+            missing = StoryInputs.missing(in: folder)
+            state.complete = missing.isEmpty
+        }
         (NSApp.delegate as? AppDelegate)?.game.refreshSetup()
     }
     func setMode(_ choice: SetupMode) {
         guard !active else { return }
+        tryingMetal = false
+        if toolkit3 != MetalStory.toolkit3 { toolkit3 = MetalStory.toolkit3; metalImage = nil }
         mode = choice
         if !picture { UserDefaults.standard.set(mode.rawValue, forKey: "setupMode") }
         advance()
@@ -207,7 +275,8 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         message = ""
         stopWatching()
         step = item
-        if item == .runtime && !state.runtime && !picture && dmg == nil { detect() }
+        if !picture && (item == .runtime && !state.runtime && dmg == nil ||
+                        metalStep && !state.metal && metalImage == nil) { detect() }
     }
 
     func show(white: Bool, forOnline: Bool = false, filesOnly: Bool = false, resume: Bool = false) {
@@ -277,7 +346,7 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
             panel.message = "Choose a trusted Engine folder or an earlier portable Ethanol app."
             panel.directoryURL = suggestion?.deletingLastPathComponent()
         case .runtime:
-            panel.message = "Choose Apple’s Game Porting Toolkit 3.0 disk image."
+            panel.message = metalStep ? "Choose Game Porting Toolkit \(toolkitVersion)." : "Choose Apple’s Game Porting Toolkit 3.0 disk image."
             panel.directoryURL = Portable.home.appendingPathComponent("Downloads")
         default: return
         }
@@ -288,19 +357,44 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func dropped(_ providers: [NSItemProvider]) -> Bool {
-        guard !active, let provider = providers.first else { return false }
-        provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { [weak self] data, _ in
-            let url = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
-            DispatchQueue.main.async {
-                guard let self, self.presented, !self.active else { return }
-                guard let url, url.isFileURL else { self.message = "Drop a local file or folder from Finder."; return }
-                let ext = url.pathExtension.lowercased()
-                if ext == "rpf" { self.attach(url.deletingLastPathComponent(), as: .folder) }
-                else if self.mode == .files { self.attach(url, as: .folder) }
-                else if ext == "exe" { self.attach(url, as: .exe) }
-                else if ext == "dmg" { self.selectStep(.runtime); self.attach(url, as: .runtime) }
-                else if ext == "app" || EngineImport.resolve(url) != nil { self.attach(url, as: .engine) }
-                else { self.attach(url, as: .folder) }
+        guard !active, let window, !providers.isEmpty else { return false }
+        let count = providers.count
+        guard count == 1 || (count == 2 && mode != .files) else {
+            message = mode == .files ? "Drop one game folder or RPF file." : "Drop just your game folder and Scarlett together."
+            return false
+        }
+        var urls = [URL]()
+        let receive: @MainActor @Sendable (URL?) -> Void = { [weak self, weak window, mode, step] url in
+            guard let self, let window, self.window === window, !self.active,
+                  self.mode == mode, self.step == step else { return }
+            guard let url, url.isFileURL else { self.message = "Drop a local file or folder from Finder."; return }
+            urls.append(url)
+            guard urls.count == count else { return }
+            if count == 2 {
+                guard let pair = GameSelection(pair: urls) else {
+                    self.message = "Drop a folder with RPF archives and a readable game_scarlett_master.exe together."
+                    return
+                }
+                pair.save(to: .standard)
+                Portable.publish()
+                self.gameAttached()
+                return
+            }
+            let ext = url.pathExtension.lowercased()
+            if ext == "rpf" { self.attach(url.deletingLastPathComponent(), as: .folder) }
+            else if mode == .files { self.attach(url, as: .folder) }
+            else if ext == "exe" { self.attach(url, as: .exe) }
+            else if ext == "dmg" {
+                self.selectStep(mode == .story && self.state.autoStory ? .engine : .runtime)
+                self.attach(url, as: .runtime)
+            }
+            else if ext == "app" || EngineImport.resolve(url) != nil { self.attach(url, as: .engine) }
+            else { self.attach(url, as: .folder) }
+        }
+        for provider in providers {
+            provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
+                let url = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+                DispatchQueue.main.async { receive(url) }
             }
         }
         return true
@@ -318,16 +412,13 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
                 message = "Choose an Apple disk image (.dmg)."; return
             }
             stopWatching()
-            dmg = url
+            if metalStep { metalImage = url } else { dmg = url }
             return
         case .folder:
-            guard let found = Portable.resolve(url) else {
+            guard let selection = GameSelection(folder: url, previousFolder: folder, previousFile: game) else {
                 message = "No readable RPF archives here. Choose the extracted App folder."; return
             }
-            let candidate = found.appendingPathComponent(Portable.exeName)
-            if Portable.executable(candidate) { prefs.set(candidate.path, forKey: "gameFile") }
-            else if found.standardizedFileURL != folder?.standardizedFileURL { prefs.removeObject(forKey: "gameFile") }
-            prefs.set(found.path, forKey: "gameFolder")
+            selection.save(to: prefs)
         case .exe:
             guard Portable.executable(url) else { message = "Choose a readable game_scarlett_master.exe file."; return }
             prefs.set(url.path, forKey: "gameFile")
@@ -336,7 +427,7 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         default: return
         }
         Portable.publish()
-        advance()
+        gameAttached()
     }
 
     private func confirmEngine(_ url: URL) {
@@ -373,17 +464,20 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
     private func saveEngine(_ selected: URL) {
         guard Portable.engineProblem(selected) == nil else { message = "This engine is incomplete or read-only."; return }
         UserDefaults.standard.set(selected.path, forKey: "clientEngine")
+        tryingMetal = false
+        if mode == .story { UserDefaults.standard.set(false, forKey: "winMacStory") }
         Portable.publish()
         advance()
     }
     private func detect() {
         let downloads = Portable.fm.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? Portable.home.appendingPathComponent("Downloads")
-        for name in ["Game_Porting_Toolkit_3.0.dmg", "Game Porting Toolkit 3.0.dmg",
+        for name in metalStep && !toolkit3 ? MetalStory.images : ["Game_Porting_Toolkit_3.0.dmg", "Game Porting Toolkit 3.0.dmg",
                      "Evaluation environment for Windows games 3.0.dmg", "Evaluation_environment_for_Windows_games_3.0.dmg"] {
             let image = downloads.appendingPathComponent(name)
             if Portable.nonempty(image) {
-                dmg = image
+                if metalStep { metalImage = image } else { dmg = image }
+                if waiting { message = "Apple disk image found. Review the installation below." }
                 stopWatching()
                 return
             }
@@ -391,16 +485,18 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
     }
     private func stopWatching() { observer?.invalidate(); observer = nil; waiting = false }
     func getApple() {
-        NSWorkspace.shared.open(URL(string: "https://developer.apple.com/download/all/?q=Game%20Porting%20Toolkit%203.0")!)
+        let version = metalStep ? toolkitVersion : "3.0"
+        let query = ("Game Porting Toolkit " + version).addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
+        NSWorkspace.shared.open(URL(string: "https://developer.apple.com/download/all/?q=" + query)!)
         stopWatching()
         waiting = true
         observer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.detect() }
         }
-        message = "Download version 3.0 to Downloads. Ethanol will find it here."
+        message = "Save version \(version) to Downloads. Ethanol will find it here."
     }
     func install() {
-        guard let dmg, agreed, !active else { return }
+        guard step == .runtime, let dmg, agreed, !active else { return }
         stopWatching()
         run("runtime_setup", ["--dest", Portable.runtime.path, "--dmg", dmg.path,
                              "--online-prefix", Portable.mp.appendingPathComponent("free-prefix").path, "--sdk-license-accepted"])
@@ -412,6 +508,7 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         guard !active, (NSApp.delegate as? AppDelegate)?.game.busy != true else {
             message = "Close the game before installing."; return
         }
+        stopWatching()
         let job = Process(), pipe = Pipe()
         job.executableURL = Portable.python
         job.environment = ClientPrivacy.childEnvironment()
@@ -442,14 +539,23 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
             }
             job.waitUntilExit()
             let success = job.terminationStatus == 0
-            let status = success ? (script == "runtime_setup" ? "Mac runtime installed." : "Online clients verified.") : last.isEmpty ? "Installation stopped. Try again." : last
+            let status = success ? "" : last.isEmpty ? "Installation stopped. Try again." : last
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.message = status
                 self.process = nil
                 self.refresh()
                 self.active = false
-                if success { self.advance() }
+                if script == "engine_setup" {
+                    let downloaded = self.fetchingMetal
+                    self.fetchingMetal = false
+                    guard success else { return }
+                    self.prepared = true
+                    if downloaded {
+                        self.message = "WinMac verified. Install when ready."
+                        if self.metalImage == nil { self.detect() }
+                    } else { self.useMetal() }
+                } else if success { self.advance() }
             }
         }
     }

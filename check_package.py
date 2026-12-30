@@ -9,7 +9,7 @@ CLIENT = {
     "Contents/Info.plist", "Contents/_CodeSignature/CodeResources", "Contents/MacOS/Ethanol",
     *("Contents/Resources/" + name for name in (
         "AppIcon.icns", "LICENSE", "THIRD_PARTY.md", "presets.json", "lists.json",
-        "community.py", "install_online.py", "runtime_setup.py",
+        "community.py", "install_online.py", "runtime_setup.py", "engine_setup.py",
         "licenses/VICEHOOK_LICENSE", "licenses/LICENSE-nativedb",
         "rpf9-studio/rpf9/portable.py", "rpf9-studio/rpf9/disk_inventory.py",
         "rpf9-studio/rpf9/ui/portable.html",

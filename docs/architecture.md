@@ -1,6 +1,6 @@
-# Ethanol 2.4.1 architecture
+# Ethanol 2.5.0 architecture
 
-Ethanol is a native Mac client for browsing a local folder and launching a separately supplied engine. **The Mac release contains the client and CPython 3.12. It includes no game files, engine, Wine installation, Apple toolkit or multiplayer clients.** Files can run independently. Story and Online execute code outside this repository under the current macOS account.
+Ethanol is a native Mac client for browsing a local folder and launching a downloaded or manually selected engine. **The Mac release contains the client and CPython 3.12. It includes no game files, engine, Wine installation, Apple toolkit or multiplayer clients.** Files can run independently. Story and Online execute code outside this repository under the current macOS account.
 
 For the user-facing workflow see [Setup](setup.md). For interpreting frame rates see [Performance](performance.md).
 
@@ -11,14 +11,21 @@ For the user-facing workflow see [Setup](setup.md). For interpreting frame rates
 | Mode | Required inputs | Process started by the client |
 | --- | --- | --- |
 | Files | Python and a folder with a readable, nonempty top-level RPF | A local Python file server and a WebKit view |
-| Story | Python, game data, executable, confirmed engine and Mac runtime | Bash runs the selected engine’s launch script |
-| Online | Story prerequisites, a separate Online Wine profile, VI:MP clients and Mac page helper | The Python session manager stages one selected client and invokes the engine |
+| Story with WinMac | Python, complete game data, executable, WinMac and Apple toolkit 4.0 beta 4 | Ethanol uses WinMac’s native Metal launch script with a dedicated Wine prefix |
+| Legacy Story | Python, game data, executable, confirmed legacy engine and Mac runtime | Bash runs the selected engine’s launch script |
+| Online | Legacy Story prerequisites, a separate Online Wine profile, VI:MP clients and Mac page helper | The Python session manager stages one selected client and invokes the engine |
 
 Setup checks the selected folder and its immediate `App` child. For play it looks for `common.rpf`, `data.rpf`, `audio.rpf`, `levels.rpf`, `shaders.rpf`, `textures.rpf` and `script.rpf`. The executable check requires the expected `game_scarlett_master.exe` filename, a readable nonempty regular file and an `MZ` prefix. These checks can detect a misplaced folder or missing file. They cannot establish completeness, game version, provenance or compatibility.
 
 The app stores absolute paths in its preferences under `gameFolder`, `gameFile` and `clientEngine`. Moving a folder or disconnecting a drive can invalidate a previously working setup. The launcher passes the selected paths to child processes through arguments and environment variables. [Copy AI prompt](../Sources/SetupPrompt.swift) builds a checklist from setup state and writes it to the clipboard. Review the text before sharing it with another service.
 
-## Engine selection and import
+## Automatic Story installation
+
+[engine_setup.py](../engine_setup.py) pins the two [WinMac 0.1.22 release assets](https://github.com/sahib453/WinMac/releases/tag/v0.1.22) by URL, length and SHA-256. The prepare step writes only to the per-user `WinMac-Downloads` cache. With **Install WinMac**, the helper checks Rosetta and the local Apple 4.0 beta 4 image, verifies its nested image, checks the staged archives again and combines the prebuilt Wine, Metal bridge and launch tools with the Apple components. It verifies the D3DMetal and shared library signatures. Publication uses an exclusive rename into `Library/WinMac-0.1.22` under Ethanol support. The explicit GPTK 3.0 experiment uses a separately pinned image and the sibling directory `WinMac-0.1.22-GPTK3`. Both reuse the same verified downloads. Setup preserves existing installs and never launches the game.
+
+[MetalStory.swift](../Sources/MetalStory.swift) invokes the upstream native Metal script with the selected executable as a separate argument. The game folder is provided via `WINMAC_GAME_DIR`. For split inputs it creates temporary links beside a link to the selected executable, so the engine can locate the title DLLs and manifest. They are removed at session end. The split path disables the standalone prewarmer, which expects adjacent archives. The legacy engine, Online staging, saved Story data and WinMac Wine prefix are separate. The app reads WinMac frame summaries for live display and excludes these samples from gameplay averages because they lack city draw counts.
+
+## Legacy engine selection and import
 
 [EngineImport.swift](../Sources/EngineImport.swift) handles three cases.
 
@@ -45,7 +52,7 @@ The [viewer](../viewer/rpf9/ui/portable.html) shows five public RPF9 header fiel
 
 **The server is reachable from this Mac.** A process on the same Mac that obtains a live session URL could request supported files in the chosen folder. Attach only the intended data directory. Keep session URLs and screenshots displaying local paths private.
 
-## Compatibility runtime
+## Legacy compatibility runtime
 
 [runtime_setup.py](../runtime_setup.py) checks the selected Game Porting Toolkit 3.0 image or its inner evaluation image against the expected digest. macOS handles mounting and agreement prompts. The installer takes D3DMetal from the mounted image. It downloads pinned Wine 11 and template archives over HTTPS and verifies their expected lengths and digests. The Setup flow requests explicit SDK acceptance before fetching the Microsoft package and checking its x64 compiler DLL.
 
@@ -53,7 +60,7 @@ Installation needs at least 3 GiB free before staging. It initializes a 64-bit W
 
 At play time, the engine supplies the launch script and renderer. Wine provides the Windows environment, while D3DMetal translates graphics work for Metal. The client can check expected files and pass options. Actual rendering, shader compilation, controller behavior and game compatibility depend on the supplied components.
 
-## Story and Online isolation
+## Legacy Story and Online isolation
 
 [Game.swift](../Sources/Game.swift) checks readiness again before launch. Story runs `run_with_eb_shim.sh` in the selected engine folder with the Story Wine prefix, state and logs. The safe profile requests windowed 1280 × 720, a 0.67 scale and frame generation off. This sets a frame-rate target. Use actual samples to judge performance.
 
