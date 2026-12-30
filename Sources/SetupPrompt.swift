@@ -16,7 +16,7 @@ enum SetupPrompt {
 
     static func standalone(folder: URL?, game: URL? = nil, runtime: Bool = false, image: Bool = false,
                            clients: Bool = false, profile: Bool = false, wantsOnline: Bool = false,
-                           python: Bool = true, engine: Bool = true, filesOnly: Bool = false, autoStory: Bool = false, toolkit3: Bool = false) -> String {
+                           python: Bool = true, engine: Bool = true, filesOnly: Bool = false, autoEngine: Bool = false, toolkit3: Bool = false) -> String {
         let mode = filesOnly ? "Files" : wantsOnline ? "Online" : "Story"
         var steps = [
             "Help me finish Ethanol setup on my Mac. Open File → Setup (⌘,) → \(mode). Complete each remaining step or guide me through it.",
@@ -27,7 +27,7 @@ enum SetupPrompt {
         }
         if let folder, Portable.archives(folder) {
             if !filesOnly {
-                let missing = Portable.missing(folder) + (autoStory && !wantsOnline ? StoryInputs.missing(in: folder) : [])
+                let missing = Portable.missing(folder) + (autoEngine ? StoryInputs.missing(in: folder) : [])
                 if !missing.isEmpty {
                     steps.append("Choose my complete game folder. Missing game files include \(missing.joined(separator: ", ")).")
                 }
@@ -43,26 +43,28 @@ enum SetupPrompt {
         if game.map(Portable.executable) != true {
             steps.append("If Scarlett isn’t detected, choose my existing \(Portable.exeName).")
         }
-        if autoStory && !wantsOnline {
+        if autoEngine {
+            if wantsOnline { steps.append("WinMac Online is experimental and shares the selected toolkit with Story. Server support varies.") }
             if !engine {
-                steps.append("With my game folder and Scarlett attached, let Ethanol download and verify WinMac 0.1.22 from GitHub. I can drop both together. Use only the built-in installer. This requires macOS 15+, 16 GB of memory, Rosetta 2 and 4 GB of free space.")
+                steps.append("I can drop my game folder and Scarlett together. If Use WinMac is offered, let me confirm it. Otherwise let Ethanol download and verify WinMac 0.1.22 from GitHub. Use only the built-in installer. This requires macOS 15+, 16 GB of memory, Rosetta 2 and 4 GB of free space.")
                 let version = toolkit3 ? "3.0 (experimental, separate saves)" : "4.0 beta 4"
-                steps.append("Use Get from Apple for Game Porting Toolkit \(version). Save it to Downloads or use Choose DMG. Let me review system prompts and choose Install WinMac. Keep other installs intact.")
+                let source = image ? "Check the selected Game Porting Toolkit \(version) image." :
+                    "If installation is needed, use Get from Apple for Game Porting Toolkit \(version). Save it to Downloads or use Choose DMG."
+                steps.append("\(source) Let me review system prompts and choose Install WinMac if needed. Keep other installs intact.")
             }
-            steps.append("Select Open launcher. Stop when Play is available.")
-            return steps.joined(separator: "\n")
-        }
-        if !engine {
-            steps.append("Use only my trusted engine. Select Use existing if offered, or Choose engine to select a writable Engine folder or import from an older Ethanol.app. If unavailable, stop without downloading an engine.")
-        }
-        if !runtime {
-            let source = image ? "Check the selected Game Porting Toolkit 3.0 image." :
-                "For Game Porting Toolkit 3.0, use Choose DMG or Get from Apple."
-            steps.append("\(source) Allow 3 GB free. After I accept the Microsoft Windows SDK license, choose Install if needed.")
+        } else {
+            if !engine {
+                steps.append("Use only my trusted engine. Select Use existing if offered, or Choose engine to select a writable Engine folder or import from an older Ethanol.app. If unavailable, stop without downloading an engine.")
+            }
+            if !runtime {
+                let source = image ? "Check the selected Game Porting Toolkit 3.0 image." :
+                    "For Game Porting Toolkit 3.0, use Choose DMG or Get from Apple."
+                steps.append("\(source) Allow 3 GB free. After I accept the Microsoft Windows SDK license, choose Install if needed.")
+            }
         }
         if !wantsOnline {
             steps.append("Select Open launcher. Stop when Play is available.")
-        } else if runtime && !profile {
+        } else if !autoEngine && runtime && !profile {
             steps.append("The Online profile is missing. Stop and report this without resetting Story.")
         } else {
             if !clients { steps.append("Choose Download for the Online clients and wait for verification.") }
@@ -71,16 +73,17 @@ enum SetupPrompt {
         return steps.joined(separator: "\n")
     }
 
-    static func current(image: URL? = nil, wantsOnline: Bool = false, filesOnly: Bool = false, autoStory: Bool? = nil, toolkit3: Bool = MetalStory.toolkit3) -> String {
+    static func current(image: URL? = nil, wantsOnline: Bool = false, filesOnly: Bool = false, autoEngine: Bool? = nil, toolkit3: Bool = MetalStory.toolkit3) -> String {
         guard Portable.enabled else { return local(engineFound: Places.isLayer(Places.layer)) }
         if filesOnly {
             return standalone(folder: Portable.directory, python: Portable.hasPython, filesOnly: true)
         }
-        let managed = !wantsOnline && (autoStory ?? (MetalStory.supported && (MetalStory.selected || !Portable.hasEngine)))
+        let selected = wantsOnline ? Portable.metalOnline : MetalStory.selected
+        let managed = autoEngine ?? (MetalStory.supported && (selected || !Portable.hasEngine))
         return standalone(folder: Portable.directory, game: Portable.file, runtime: Portable.hasRuntime,
                           image: image.map(Portable.nonempty) == true, clients: wantsOnline && Portable.onlineFiles,
                           profile: wantsOnline && Portable.hasOnlineProfile, wantsOnline: wantsOnline,
-                          python: Portable.hasPython, engine: managed ? MetalStory.selected && toolkit3 == MetalStory.toolkit3 && MetalStory.installed : Portable.hasEngine, autoStory: managed, toolkit3: toolkit3)
+                          python: Portable.hasPython, engine: managed ? selected && toolkit3 == MetalStory.toolkit3 && MetalStory.installed : Portable.hasEngine, autoEngine: managed, toolkit3: toolkit3)
     }
 
     static func copy(_ text: String, to board: NSPasteboard) -> Bool {

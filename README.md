@@ -1,8 +1,8 @@
 # Ethanol for Mac
 
-Drop your GTA VI folder and Scarlett into Setup. Ethanol downloads a verified WinMac release for Story on compatible Apple silicon Macs. The file viewer works offline.
+Drop your GTA VI folder and Scarlett into Setup. Story and experimental VI:MP Online now share one verified WinMac download on compatible Apple silicon Macs. The file viewer works offline.
 
-**[Download 2.5.0 for Mac](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.5.0)** · [Setup guide](docs/setup.md) · [M5 performance](docs/performance.md) · [Technical guide](docs/architecture.md) · [Privacy and limitations](docs/review.md)
+**[Download 2.5.1 for Mac](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.5.1)** · [Setup guide](docs/setup.md) · [M5 performance](docs/performance.md) · [Technical guide](docs/architecture.md) · [Privacy and limitations](docs/review.md)
 
 <img src="docs/images/launcher.png" width="840" alt="Ethanol in dark mode with the Normal preset, 720p output, MetalFX at 67 percent and frame generation off">
 
@@ -13,9 +13,9 @@ Drop your GTA VI folder and Scarlett into Setup. Ethanol downloads a verified Wi
 Download **Ethanol-Mac.zip** for Apple silicon and macOS 14+. Expand it in a new folder and open **Ethanol.app**. The ZIP includes Python. This preview is ad hoc signed and has no Apple notarization. Read [Before you run Ethanol](docs/review.md) first.
 
 1. Choose **Files** to browse offline. Drop a folder with `.rpf` archives onto Setup and select **Browse files**.
-2. Choose **Story** on macOS 15+ with 16 GB of memory or more. Drop your complete game folder and `game_scarlett_master.exe` together. If Scarlett is already in the folder, drop just the folder. Ethanol checks the files and downloads [WinMac 0.1.22](https://github.com/sahib453/WinMac/releases/tag/v0.1.22) from GitHub (62 MB).
-3. Save [Apple’s Game Porting Toolkit 4.0 beta 4](https://developer.apple.com/download/all/?q=Game%20Porting%20Toolkit%204.0%20beta%204) in Downloads. Setup detects the image. Choose **Install WinMac**, review any prompts, then **Open launcher** and **Play**. Allow 4 GB free plus space for game data, shaders and saves. Rosetta 2 is required. **Try GPTK 3** uses a separate experimental install if you already have the 3.0 image. See [the setup guide](docs/setup.md#3-automatic-story-setup) before switching.
-4. Choose **Online** if you have a compatible legacy Ethanol Engine. This path uses the older 3.0 toolkit and a separate VI:MP client. WinMac is for Story only.
+2. Choose **Online** to set up both modes, or **Story** to play offline. Both require macOS 15+ and 16 GB of memory or more with WinMac. Drop your complete game folder and `game_scarlett_master.exe` together. If Scarlett is already in the folder, drop just the folder. Ethanol checks the files and downloads [WinMac 0.1.22](https://github.com/sahib453/WinMac/releases/tag/v0.1.22) from GitHub (62 MB).
+3. Save [Apple’s Game Porting Toolkit 4.0 beta 4](https://developer.apple.com/download/all/?q=Game%20Porting%20Toolkit%204.0%20beta%204) in Downloads. Setup detects the image. Choose **Install WinMac**, then review any prompts. For Story, choose **Open launcher → Play**. Allow 4 GB free plus space for game data, shaders and saves. Rosetta 2 is required. **Try GPTK 3** uses a separate experimental install if you already have the 3.0 image. See [the setup guide](docs/setup.md#3-install-winmac) before switching.
+4. In **Online**, select **Download** for the VI:MP clients and Mac menu helper (32 MB). Choose **Open Online**, leave the client on **Auto**, select a server you trust and confirm **Join**. The first launch prepares shaders. Press Return or controller A at the start screen. An existing legacy Online setup stays selected until you choose **Setup → Online → Engine → Use WinMac**.
 
 Click **Copy AI prompt** in any tab for a checklist of the remaining steps. See the [illustrated setup guide](docs/setup.md) for all selections, controls and troubleshooting.
 
@@ -36,7 +36,9 @@ Saved names are hidden when the join window opens. Saving a new name and keeping
 
 ## Performance on the M5
 
-The numbers below describe the **legacy engine**. WinMac has passed a startup test only. We measured the earlier runs on a 10-core GPU M5 MacBook Pro with 32 GB of unified memory. They used 720p windowed output, 67% MetalFX scale and no frame generation.
+With **WinMac, GPTK 3 and VI:MP Stable**, this M5 averaged **26.4 FPS over 60.2 seconds** near spawn on a public server reporting 20/64 players. That run used a prepared shader cache, 720p, MetalFX at 67% and full requested street density. Initial shader compilation caused severe stalls. Read the [WinMac test notes](docs/performance.md#winmac-online-preview) before switching.
+
+The table below describes the **legacy engine**. We measured the earlier runs on a 10-core GPU M5 MacBook Pro with 32 GB of unified memory. They used 720p windowed output, 67% MetalFX scale and no frame generation.
 
 | Earlier local test | Average FPS | Conditions |
 |---|---:|---|
@@ -44,7 +46,7 @@ The numbers below describe the **legacy engine**. WinMac has passed a startup te
 | Online · on foot | 28.25 | 111.9 seconds near spawn in a populated session |
 | Online · driving | 21.8 | 20.57 seconds in a locally hosted server test with one player at full density |
 
-**30 FPS is the target.** The short driving test does not establish a steady 30 FPS in busy public sessions. The [full measurements](docs/performance.md) explain the sample sizes, frame times and differences between runs. They predate this release.
+**30 FPS is the target.** The short driving test does not establish a steady 30 FPS in busy public sessions. The [full measurements](docs/performance.md) explain the sample sizes, frame times and differences between runs. Those legacy runs predate this release.
 
 ### Frame generation in Story
 

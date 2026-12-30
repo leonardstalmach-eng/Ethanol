@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import select
+import signal
 import subprocess
 import sys
 import time
@@ -224,6 +225,61 @@ def session_game(folder, cmd, env, layer):
     return result.returncode
 
 
+def winmac_launch(layer, game_dir, game_file, mods, env):
+    """Use only the verified client in this session. Keep all Story state out."""
+    profile = HOME / layer.name
+    if any(path.resolve() != path for path in (profile, profile/"prefix", profile/"data", profile/"cache", mods)):
+        raise ValueError("Online needs separate local folders without links.")
+    profile.mkdir(mode=0o700, exist_ok=True)
+    # Swift maps the same picture controls as Story. Never pass on inherited
+    # mod folders, plugin flags, input automation or Wine overrides.
+    for key in ("WINMAC_CONSOLE", "WINMAC_OUTPUT", "WINMAC_UPSCALER", "WINMAC_UPSCALER_MODE",
+                "WINMAC_FIDELITYFX_METALFX", "WINMAC_METAL_FPS_OVERLAY", "WINMAC_APP_ICON"):
+        if key in os.environ:
+            env[key] = os.environ[key]
+    env.update(WINEPREFIX=str(profile/"prefix"), WINMAC_DATA_DIR=wine(profile/"data"),
+               WINMAC_CACHE_DIR=wine(profile/"cache"), WINMAC_SAVES_FOLDER="0",
+               WINMAC_GAME_DIR=wine(Path(game_dir)), WINMAC_HOST_PADS="1", WINMAC_GPU="metal",
+               WINMAC_APP="1", WINMAC_APP_NAME="Ethanol", WINMAC_KEYS="", WINMAC_PREWARM="auto",
+               WINMAC_CROWD_DENSITY="1", WINMAC_TRAFFIC_DENSITY="1", WINMAC_DRAW_SCALE="1",
+               WINMAC_FRAME_RATE="30", WINMAC_METALFX_FG="0",
+               WINMAC_MODS="0", WINMAC_MODS_DIR=wine(mods))
+    return ["/bin/bash", str(layer/"tools/macos/repro-native.sh"), game_file, "--", "-skipToIIS"]
+
+
+def run_winmac(cmd, env, layer):
+    """Stop the private prewarmer too, so a cancelled join cannot launch later."""
+    cancelled = False
+
+    def request_stop(*_):
+        nonlocal cancelled
+        cancelled = True
+
+    previous = signal.signal(signal.SIGTERM, request_stop)
+    try:
+        # Keep the prewarmer and its shell in their own process group. Wine
+        # sessions also have a prefix-specific stop from the native launcher.
+        with subprocess.Popen(cmd, env=env, cwd=layer, start_new_session=True) as game:
+            while not cancelled:
+                try:
+                    return game.wait(timeout=0.5)
+                except subprocess.TimeoutExpired:
+                    continue
+            try:
+                os.killpg(game.pid, signal.SIGTERM)
+                return game.wait(timeout=3)
+            except ProcessLookupError:
+                return game.wait()
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(game.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                return game.wait()
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
 def play(args):
     validate(args.address, args.name, args.session)
     portable = os.environ.get("ETHANOL_PORTABLE_HOME", "")
@@ -237,9 +293,19 @@ def play(args):
     launcher = layer / "run_with_eb_shim.sh"
     runtime = Path(portable) / "Runtime-3/free-wine"
     prefix = HOME / "free-prefix"
-    if not launcher.is_file() or not (prefix/"system.reg").is_file() or not (runtime/"wswine.bundle/bin/wine").is_file():
+    managed = getattr(args, "winmac", False)
+    if managed:
+        if (Path(args.layer) != layer or layer.name not in ("WinMac-0.1.22", "WinMac-0.1.22-GPTK3")
+                or layer.parent != Path(portable) or Path(portable) != HOME.parent/"Library"
+                or not all((layer/name).is_file() and (layer/name).resolve() == layer/name for name in (
+                    "tools/macos/repro-native.sh", "target/wine-cx/bin/wine", "target/wine-cx/bin/wineserver",
+                    "target/engine/x86_64-pc-windows-gnullvm/release/winmac.exe"))):
+            raise ValueError("Check your WinMac installation in Setup.")
+    elif not launcher.is_file() or not (prefix/"system.reg").is_file() or not (runtime/"wswine.bundle/bin/wine").is_file():
         raise ValueError("The multiplayer runtime is incomplete.")
     folder = HOME / "Sessions" / args.session
+    if folder.resolve() != folder:
+        raise ValueError("Online needs a local session folder without links.")
     verify_pages(PAGES)
     mods = folder / "mods"
     mods.mkdir(parents=True, exist_ok=False)
@@ -250,32 +316,38 @@ def play(args):
     # Share compiled shaders between multiplayer sessions only. Never copy a story save.
     env = {k: os.environ[k] for k in ("HOME", "USER", "LOGNAME", "LANG", "TMPDIR") if k in os.environ}
     env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin"
-    if os.environ.get("ETHANOL_SHADER_PANEL") == "1":
-        env["ETHANOL_SHADER_PANEL"] = "1"
-    if os.environ.get("ETHANOL_DOCK_ICON"):
-        env["ETHANOL_DOCK_ICON"] = os.environ["ETHANOL_DOCK_ICON"]
-    # The multiplayer client polls keyboard layout every frame. Avoid sending the
-    # same Wine FIXME to both log files each time. Keep warnings and errors.
-    env.update(WINEDEBUG="fixme-win", GTA6_M5_STATE=str(HOME), GTA6_M5_LOGS=str(folder/"logs"),
-               GTA6_FREE_PREFIX=str(prefix), GTA6_FREE_WINE_DIR=str(runtime),
-               LARP_MAC_DATA=str(folder/"data"), LARP_MAC_CACHE=str(HOME/"shader-cache"),
-               ETHANOL_ONLINE_SESSION=args.session, VIMP_SERVER=args.address, VIMP_NAME=args.name, VIMP_FREEROAM="1",
+    env.update(VIMP_SERVER=args.address, VIMP_NAME=args.name, VIMP_FREEROAM="1",
                VIMP_NUI_HOST=wine(PAGES/"vimp-nui-mac.exe"))
-    cmd = ["/bin/bash", str(launcher), "--ethanol", "--lit", "--smooth", "--no-hud", "--sun-pack",
-           "--borderless" if args.borderless else "--windowed", "--res", args.size, "--fps", "30", "--no-fg", "--online-vimp"]
-    env.update(GTA6_M5_KIT=str(layer / "kit"), ETHANOL_GAME_DIR=game_dir,
-               ETHANOL_PORTABLE_HOME=portable)
-    cmd.append(game_file)
-    if args.scale == "1":
-        cmd += ["--no-fsr"]
+    if managed:
+        cmd = winmac_launch(layer, game_dir, game_file, mods, env)
+        if args.check:
+            return 0
     else:
-        cmd += ["--scale", args.scale, "--metalfx" if args.metalfx else "--fsr"]
-    if args.check:
-        # Never start the game, contact a server or run a mod for a check.
-        cmd.append("--print-env")
-    cmd.extend(["--", "--", "-skipToIIS"])
-    if args.check:
-        return subprocess.run(cmd, env=env, cwd=layer).returncode
+        if os.environ.get("ETHANOL_SHADER_PANEL") == "1":
+            env["ETHANOL_SHADER_PANEL"] = "1"
+        if os.environ.get("ETHANOL_DOCK_ICON"):
+            env["ETHANOL_DOCK_ICON"] = os.environ["ETHANOL_DOCK_ICON"]
+        # The multiplayer client polls keyboard layout every frame. Avoid sending the
+        # same Wine FIXME to both log files each time. Keep warnings and errors.
+        env.update(WINEDEBUG="fixme-win", GTA6_M5_STATE=str(HOME), GTA6_M5_LOGS=str(folder/"logs"),
+                   GTA6_FREE_PREFIX=str(prefix), GTA6_FREE_WINE_DIR=str(runtime),
+                   LARP_MAC_DATA=str(folder/"data"), LARP_MAC_CACHE=str(HOME/"shader-cache"),
+                   ETHANOL_ONLINE_SESSION=args.session)
+        cmd = ["/bin/bash", str(launcher), "--ethanol", "--lit", "--smooth", "--no-hud", "--sun-pack",
+               "--borderless" if args.borderless else "--windowed", "--res", args.size, "--fps", "30", "--no-fg", "--online-vimp"]
+        env.update(GTA6_M5_KIT=str(layer / "kit"), ETHANOL_GAME_DIR=game_dir,
+                   ETHANOL_PORTABLE_HOME=portable)
+        cmd.append(game_file)
+        if args.scale == "1":
+            cmd += ["--no-fsr"]
+        else:
+            cmd += ["--scale", args.scale, "--metalfx" if args.metalfx else "--fsr"]
+        if args.check:
+            # Never start the game, contact a server or run a mod for a check.
+            cmd.append("--print-env")
+        cmd.extend(["--", "--", "-skipToIIS"])
+        if args.check:
+            return subprocess.run(cmd, env=env, cwd=layer).returncode
     # The lock also tells a reopened launcher which Wine profile owns the game.
     with (HOME / "active.lock").open("a+b") as lock:
         try:
@@ -283,6 +355,8 @@ def play(args):
         except BlockingIOError:
             raise RuntimeError("A multiplayer session is already running.")
         with server_pages(folder, env):
+            if managed:
+                return run_winmac(cmd, env, layer)
             return session_game(folder, cmd, env, layer)
 
 
@@ -326,6 +400,7 @@ def parse_arguments(argv=None, stdin=None):
     parser.add_argument("--scale", choices=("1", "0.67", "0.58", "0.50"), default="1")
     parser.add_argument("--metalfx", action="store_true")
     parser.add_argument("--borderless", action="store_true")
+    parser.add_argument("--winmac", action="store_true")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     if args.join_stdin:

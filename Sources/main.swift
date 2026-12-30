@@ -123,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func showAbout() {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
-        let credits = NSMutableAttributedString(string: "Story powered by WinMac · Legacy integration built on VODKA\n", attributes: [
+        let credits = NSMutableAttributedString(string: "Story and Online powered by WinMac · Legacy integration built on VODKA\n", attributes: [
             .font: NSFont.boldSystemFont(ofSize: 13), .foregroundColor: NSColor.labelColor,
             .paragraphStyle: paragraph
         ])
@@ -157,6 +157,10 @@ if Portable.enabled {
     Portable.publish()
     if args.contains("--verify-setup") {
         guard Portable.ready && Portable.onlineReady && Portable.canBrowse else { print("Incomplete Python, game, engine, runtime or Online support"); exit(1) }
+        if MetalStory.selected && Portable.metalOnline {
+            print("WinMac, game and VI:MP files found. Join checks client hashes before starting.")
+            exit(0)
+        }
         do { try Portable.prepareEngine() }
         catch { print(error.localizedDescription); exit(1) }
         guard Places.isLayer(Places.layer), Places.layer == Portable.engine,

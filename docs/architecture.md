@@ -1,4 +1,4 @@
-# Ethanol 2.5.0 architecture
+# Ethanol 2.5.1 architecture
 
 Ethanol is a native Mac client for browsing a local folder and launching a downloaded or manually selected engine. **The Mac release contains the client and CPython 3.12. It includes no game files, engine, Wine installation, Apple toolkit or multiplayer clients.** Files can run independently. Story and Online execute code outside this repository under the current macOS account.
 
@@ -11,19 +11,20 @@ For the user-facing workflow see [Setup](setup.md). For interpreting frame rates
 | Mode | Required inputs | Process started by the client |
 | --- | --- | --- |
 | Files | Python and a folder with a readable, nonempty top-level RPF | A local Python file server and a WebKit view |
-| Story with WinMac | Python, complete game data, executable, WinMac and Apple toolkit 4.0 beta 4 | Ethanol uses WinMac’s native Metal launch script with a dedicated Wine prefix |
+| Story with WinMac | Python, complete game data, executable, WinMac and Apple toolkit 4.0 beta 4 or 3.0 | Ethanol uses WinMac’s native Metal launch script with a dedicated Wine prefix |
 | Legacy Story | Python, game data, executable, confirmed legacy engine and Mac runtime | Bash runs the selected engine’s launch script |
-| Online | Legacy Story prerequisites, a separate Online Wine profile, VI:MP clients and Mac page helper | The Python session manager stages one selected client and invokes the engine |
+| WinMac Online | Same installation as WinMac Story, plus VI:MP clients and the Mac page helper | The Python session manager uses WinMac’s dedicated mod folder option and a separate Wine prefix |
+| Legacy Online | Legacy Story prerequisites, a separate Online Wine profile, VI:MP clients and Mac page helper | The Python session manager stages one selected client and invokes the engine |
 
 Setup checks the selected folder and its immediate `App` child. For play it looks for `common.rpf`, `data.rpf`, `audio.rpf`, `levels.rpf`, `shaders.rpf`, `textures.rpf` and `script.rpf`. The executable check requires the expected `game_scarlett_master.exe` filename, a readable nonempty regular file and an `MZ` prefix. These checks can detect a misplaced folder or missing file. They cannot establish completeness, game version, provenance or compatibility.
 
 The app stores absolute paths in its preferences under `gameFolder`, `gameFile` and `clientEngine`. Moving a folder or disconnecting a drive can invalidate a previously working setup. The launcher passes the selected paths to child processes through arguments and environment variables. [Copy AI prompt](../Sources/SetupPrompt.swift) builds a checklist from setup state and writes it to the clipboard. Review the text before sharing it with another service.
 
-## Automatic Story installation
+## Automatic WinMac installation
 
 [engine_setup.py](../engine_setup.py) pins the two [WinMac 0.1.22 release assets](https://github.com/sahib453/WinMac/releases/tag/v0.1.22) by URL, length and SHA-256. The prepare step writes only to the per-user `WinMac-Downloads` cache. With **Install WinMac**, the helper checks Rosetta and the local Apple 4.0 beta 4 image, verifies its nested image, checks the staged archives again and combines the prebuilt Wine, Metal bridge and launch tools with the Apple components. It verifies the D3DMetal and shared library signatures. Publication uses an exclusive rename into `Library/WinMac-0.1.22` under Ethanol support. The explicit GPTK 3.0 experiment uses a separately pinned image and the sibling directory `WinMac-0.1.22-GPTK3`. Both reuse the same verified downloads. Setup preserves existing installs and never launches the game.
 
-[MetalStory.swift](../Sources/MetalStory.swift) invokes the upstream native Metal script with the selected executable as a separate argument. The game folder is provided via `WINMAC_GAME_DIR`. For split inputs it creates temporary links beside a link to the selected executable, so the engine can locate the title DLLs and manifest. They are removed at session end. The split path disables the standalone prewarmer, which expects adjacent archives. The legacy engine, Online staging, saved Story data and WinMac Wine prefix are separate. The app reads WinMac frame summaries for live display and excludes these samples from gameplay averages because they lack city draw counts.
+[MetalStory.swift](../Sources/MetalStory.swift) invokes the upstream native Metal script with the selected executable as a separate argument. The game folder is provided via `WINMAC_GAME_DIR`. For split inputs it creates temporary links beside a link to the selected executable, so the engine can locate the title DLLs and manifest. They are removed at session end. Split Story launches skip the standalone shader scan. For Online the prewarmer sees the staged link to the shader archive beside the executable. The legacy engine, Online staging, saved Story data and WinMac Wine prefix are separate. The app reads WinMac frame summaries for live display and excludes these samples from gameplay averages because they lack city draw counts.
 
 ## Legacy engine selection and import
 
@@ -66,6 +67,12 @@ At play time, the engine supplies the launch script and renderer. Wine provides 
 
 [FPSPanel.swift](../Sources/FPSPanel.swift) needs a recent, valid renderer log sample before it displays a number. It prefers a live reading, then the older renderer’s window-title sample, then the rounded log value. If the last log sample is over 12 seconds old, the badge stops using it. A missing badge can therefore indicate stale telemetry even when the game window is visible.
 
+## Joining a server
+
+When a working legacy engine, runtime and profile are present, an upgrade keeps that Online route by default. Otherwise WinMac Story also supplies Online. Selecting WinMac under Online switches Story to the same toolkit. The two modes share the download and the game paths. Selecting an existing legacy engine in Online leaves WinMac Story enabled.
+
+[community.py](../community.py) accepts only the two installed WinMac locations in Ethanol’s Library. It passes the selected executable as its own argument. It sets `WINMAC_MODS=0` to skip the general plugin folder and supplies only the newly verified session directory through `WINMAC_MODS_DIR`. The [WinMac loader](https://github.com/sahib453/WinMac/blob/v0.1.22/apps/winmac/src/mods.rs) delegates the adjacent ASI to ViceHook. The prewarmer runs automatically against the Online cache. Hold to Quit stops the launch process group and targets the Online Wine prefix. It does not stop Story’s Wine server.
+
 [CommunityServers.swift](../Sources/CommunityServers.swift) fetches the VI:MP master list over HTTPS with an ephemeral session, a 1 MiB response limit and redirects disabled. Refreshing the list contacts the directory. Selecting a row does not join. [CommunityClient.swift](../Sources/CommunityClient.swift) resolves the build before asking for confirmation.
 
 | Selection | Version passed to the session manager |
@@ -80,7 +87,7 @@ At play time, the engine supplies the launch script and renderer. Wine provides 
 
 VI:MP still needs the name and endpoint in its own environment. The client and other processes running under the same Mac account can potentially access that information. The launcher creates its output files with owner-only permissions and reports generic errors in place of arbitrary engine output. This does not scrub historical or third-party logs.
 
-Each join uses a fresh session directory. The Online helper requests a 30 FPS cap with frame generation off, sets voice, personal pages and both VI:MP log-upload options to zero in the session configuration, and uses a separate Mac window for server pages. It takes an exclusive Online session lock before launch. Online sessions share their own Wine prefix and shader cache. Only selected settings and player preferences from earlier Online profiles are eligible for carryover. The helper does not copy Story save slots.
+Each join uses a fresh session directory. The Online helper requests a 30 FPS cap with frame generation off, sets voice, personal pages and both VI:MP log-upload options to zero in the session configuration, and uses a separate Mac window for server pages. It takes an exclusive Online session lock before launch. Online sessions share their own Wine prefix and shader cache. WinMac starts a new Online data directory for each toolkit and keeps using it between joins. The legacy route carries forward only selected settings and player preferences from earlier Online profiles. The helper does not copy Story save slots.
 
 **These are separate storage locations within one user account.** The same external engine and Wine installation are used for both modes. A client hash match identifies expected bytes. It does not establish that a server is safe, that its pages are trustworthy or that it will accept the client. The launcher records a welcome message as **Joined**. It watches new log entries for later progress or a refusal. A welcome event alone does not establish playable access.
 
@@ -94,7 +101,8 @@ Paths below are relative to the current user’s home folder. `Support` means `L
 | `Support/Library/Story` | Story state, including `data/7952987A/settings.ini` |
 | `Library/Logs/Ethanol/Story/ethanol_app.log` | Story launch output. Renderer logs are in the same folder. |
 | `Library/Logs/Ethanol/multiplayer.log` | Online launcher output |
-| `Support/VI-MP/free-prefix` and `Support/VI-MP/shader-cache` | Online profile and persistent shader cache |
+| `Support/VI-MP/WinMac-0.1.22` or `Support/VI-MP/WinMac-0.1.22-GPTK3` | Per-toolkit Online Wine prefix, game data and shader cache |
+| `Support/VI-MP/free-prefix` and `Support/VI-MP/shader-cache` | Legacy Online profile and persistent shader cache |
 | `Support/VI-MP/Sessions/<id>` | Session data, staged mods, renderer logs and `pages.log` |
 | `Support/VI-MP/recent-servers.json` | Optional local join results. History defaults to off. When enabled the UI considers entries up to seven days old. |
 

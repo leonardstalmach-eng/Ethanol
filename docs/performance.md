@@ -1,10 +1,33 @@
 # Ethanol performance on the M5
 
-**These are legacy engine results.** WinMac 0.1.22 has passed an isolated startup test. No gameplay or driving benchmark has been recorded for it.
+## WinMac Online preview
+
+On 30 December 2026 a MacBook Pro with a 10-core M5 GPU and 32 GB of memory reached a freeroam spawn on a public VI:MP server. The game used WinMac 0.1.22, 1280 × 720, MetalFX at 67%, full requested traffic, people and draw distance, and a 30 FPS target without frame generation. These were short connection tests with a separate test profile, muted audio and a scripted start-screen press.
+
+- GPTK 4.0 beta 4 with Stable 0.4.0 received a welcome, spawn and 25 subsequent reports of packets exchanged. The server reported 19 of 64 players at connection. The Mac menu helper reported ready.
+- GPTK 3.0 with Beta 0.4.1-beta.2 reached a local test spawn. On a different public server, Stable received a welcome and menu readiness but the server declared no freeroam spawn.
+- The initial tests skipped shader preparation and showed severe stutters, including intervals under 1 FPS and others around 8 FPS after loading. The preview now enables automatic shader preparation on the Online cache. Allow several minutes on first launch.
+
+### Warmed public join with GPTK 3.0
+
+A follow-up used the Swift launcher path, a separate Scarlett path, VI:MP Stable and the same picture settings. On this Mac the initial shader preparation took 216.7 seconds. WinMac reported 23,501 translations, 2,192 cached entries and 196 unsupported entries. The next launch reused 2,681 compute pipelines. Its archive scan took about two seconds. New graphics pipelines can still compile as the scene changes.
+
+The public server reported **20/64** players at connection. VI:MP logged its welcome, the freeroam spawn, menu readiness and 65 subsequent reports with traffic in both directions. The launcher showed **In game** and returned to Ready on stop. No chat, input latency or driving test was performed.
+
+| Near spawn, stationary | Frames | Seconds | Average FPS | Lowest five-second sample |
+|---|---:|---:|---:|---:|
+| All complete intervals after spawn | 1,590 | 60.20 | 26.41 | 16.71 |
+| Last six intervals, included above | 844 | 30.08 | 28.06 | 24.76 |
+
+The averages divide the difference in WinMac’s cumulative rendered frame counter by the elapsed time between the first and last included summaries. The first summary after spawn was the baseline, so the partial interval containing loading is excluded. Frame generation was off. WinMac does not provide the legacy draw count used in the older benchmarks below. The first pass and the follow-up used different caches, servers or session conditions. The change in FPS cannot be attributed entirely to prewarming.
+
+The two toolkits ran different sessions. These tests cannot rank them or establish driving performance. A 30 FPS reading at startup is not evidence of 30 FPS in play.
+
+## Legacy engine results
 
 **Start with Window mode and keep the game in front.** On one M5 MacBook Pro, Online averaged **28.25 FPS on foot** near spawn and **21.8 FPS while driving** in a separate, much shorter test. Neither test established a steady 30 FPS.
 
-These tests ran on 22 and 30 December 2026 on a MacBook Pro with a 10-core M5 GPU and 32 GB of unified memory. They used earlier local engine and client builds. The 2.5.0 ZIP has not been benchmarked in game. **FPS here counts frames rendered by the game.** Generated frames are excluded.
+These tests ran on 22 and 30 December 2026 on a MacBook Pro with a 10-core M5 GPU and 32 GB of unified memory. They used earlier local engine and client builds. The following tables are for earlier versions of the legacy engine. **FPS here counts frames rendered by the game.** Generated frames are excluded.
 
 ## Choosing a Story preset
 
@@ -59,7 +82,7 @@ There was no matching run with generation off at this scale. BOOST changes the u
 
 ## Online
 
-All Online runs on 30 December used 720p output, MetalFX at 67% render scale, default population and a 30 FPS cap. Online keeps frame generation and the Story menu off, even with FLUID selected.
+All legacy Online runs on 30 December used 720p output, MetalFX at 67% render scale, default population and a 30 FPS cap. Online keeps frame generation and the Story menu off, even with FLUID selected.
 
 | Test | Time measured | Average FPS | Lowest interval FPS | P95 frame time |
 |---|---:|---:|---:|---:|

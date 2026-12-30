@@ -1,6 +1,6 @@
 import Foundation
 
-/// Story-only adapter for WinMac v0.1.22 by sahib453 and contributors.
+/// Story and Online adapter for WinMac v0.1.22 by sahib453 and contributors.
 /// The caller merges these settings into ClientPrivacy.childEnvironment().
 enum MetalStory {
     static func arguments(root: URL, executable: URL) -> [String] {
@@ -37,7 +37,7 @@ enum MetalStory {
             generate = scaled && !safe && options.contains("--fg") && !options.contains("--no-fg")
         }
         var env = [
-            "WINEPREFIX": root.appendingPathComponent("target/wineprefix-play").path,
+            "WINEPREFIX": profile(root: root, online: false).path,
             "WINMAC_SAVES_FOLDER": "0", // Saves, controls and settings stay inside this Wine prefix.
             "WINMAC_HOST_PADS": "1",
             "WINMAC_GAME_DIR": "Z:" + folder.path.replacingOccurrences(of: "/", with: "\\"),
@@ -95,6 +95,10 @@ extension MetalStory {
     }
     static var selected: Bool {
         Portable.enabled && UserDefaults.standard.bool(forKey: "winMacStory")
+    }
+    static func profile(root: URL, online: Bool) -> URL {
+        online ? Portable.mp.appendingPathComponent(root.lastPathComponent + "/prefix")
+               : root.appendingPathComponent("target/wineprefix-play")
     }
     static var installed: Bool { supported && complete(at: root) }
     static let images = ["Game_Porting_Toolkit_4.0_beta_4.dmg", "Game Porting Toolkit 4.0 beta 4.dmg",

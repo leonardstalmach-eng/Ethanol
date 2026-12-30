@@ -222,6 +222,7 @@ final class Game: ObservableObject {
     @Published private(set) var metalStory = false
     private(set) var metalRun = false
     private var storyInputs: StoryInputs?
+    private var activeRoot: URL?
     func refreshSetup() {
         if metalStory != MetalStory.selected { metalStory = MetalStory.selected }
         let missing = Portable.enabled && !Portable.ready
@@ -243,7 +244,7 @@ final class Game: ObservableObject {
     /// `key` names the settings, so the speed of this run can be shown next to them later.
     func start(_ options: [String], key: String = "", community: OnlineLaunch? = nil) {
         guard !busy else { return }
-        let managed = community == nil && MetalStory.selected
+        let managed = community == nil ? MetalStory.selected : Portable.metalOnline
         if Portable.enabled {
             guard community == nil ? Portable.ready : Portable.onlineReady else {
                 (NSApp.delegate as? AppDelegate)?.openSetup()
@@ -255,9 +256,14 @@ final class Game: ObservableObject {
         if !managed && layerMissing { phase = .failed("Choose the Ethanol engine folder to continue."); return }
         look()
         guard !busy else { return }
+        guard !Self.multiplayerActive() else {
+            phase = .failed("An Online session is already starting. Wait for the game window.")
+            return
+        }
         let fm = FileManager.default
         communityRun = community != nil
         metalRun = managed
+        activeRoot = managed ? MetalStory.root : nil
         try? fm.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
         if !communityRun && !managed { try? fm.removeItem(at: Places.menuLink) }
         // A file, not a pipe: the game must outlive this app.
@@ -269,11 +275,13 @@ final class Game: ObservableObject {
                   let inputs = try? StoryInputs(folder: folder, file: executable, parent: Portable.root)
             else { phase = .failed("Check the game folder, Scarlett and free space."); return }
             storyInputs = inputs
+        }
+        if managed, community == nil, let inputs = storyInputs {
             p.executableURL = URL(fileURLWithPath: "/bin/bash")
             p.arguments = MetalStory.arguments(root: MetalStory.root, executable: inputs.executable)
         } else if let join = community, let client = Bundle.main.url(forResource: "community", withExtension: "py") {
             p.executableURL = Portable.enabled ? Portable.python : URL(fileURLWithPath: "/opt/homebrew/bin/python3")
-            p.arguments = ["-IB", client.path] + join.arguments
+            p.arguments = ["-IB", client.path] + join.arguments + (managed ? ["--winmac"] : [])
             do { p.standardInput = try join.input() }
             catch { phase = .failed("Could not prepare the Online session."); return }
         } else if communityRun {
@@ -297,6 +305,14 @@ final class Game: ObservableObject {
                 root: MetalStory.root, folder: folder, executable: executable, options: options, showFPS: hud
             )) { $1 }
         }
+        if managed, communityRun, let inputs = storyInputs, let folder = Portable.directory {
+            environment["ETHANOL_PORTABLE_HOME"] = Portable.root.path
+            environment["ETHANOL_GAME_DIR"] = folder.path
+            environment["ETHANOL_SCARLETT_EXE"] = inputs.executable.path
+            // community.py supplies the dedicated prefix and stages only the selected VI:MP release.
+            environment.removeValue(forKey: "WINEPREFIX")
+            environment["WINMAC_METALFX_FG"] = "0"
+        }
         p.environment = environment
         p.currentDirectoryURL = managed ? MetalStory.root : Places.layer
         p.standardOutput = out
@@ -308,7 +324,7 @@ final class Game: ObservableObject {
         do { try p.run() } catch { storyInputs = nil; phase = .failed("The launcher script could not be started."); return }
         try? out.close()
         process = p
-        if let join = community {
+        if !managed, let join = community {
             presentation = OnlinePresentation(session: join.session)
         } else if !communityRun && !managed {
             presentation = OnlinePresentation()
@@ -320,11 +336,12 @@ final class Game: ObservableObject {
 
     /// Picks up a game that is already running, started from Terminal or before this app was reopened.
     func look() {
-        guard !busy, let pid = Self.gamePids().first else { return }
-        metalRun = false
-        foreignPid = pid
+        guard !busy, let run = Self.runningGames().first else { return }
+        activeRoot = run.root
+        metalRun = run.root != nil
+        foreignPid = run.pid
         communityRun = Self.multiplayerActive()
-        tail = communityRun ? nil : newestLog().map(LogTail.init)
+        tail = metalRun ? LogTail(output) : (communityRun ? nil : newestLog().map(LogTail.init))
         begin(.starting)
         poll()
     }
@@ -394,14 +411,16 @@ final class Game: ObservableObject {
 
     private func stopProfile() {
         if metalRun {
-            let target = MetalStory.root.appendingPathComponent("target")
+            guard let activeRoot else { return }
+            let target = activeRoot.appendingPathComponent("target")
             let stop = Process()
             stop.executableURL = target.appendingPathComponent("wine-cx/bin/wineserver")
             stop.arguments = ["-k"]
             stop.environment = ClientPrivacy.childEnvironment().merging([
-                "WINEPREFIX": target.appendingPathComponent("wineprefix-play").path, "WINEMSYNC": "1"
+                "WINEPREFIX": MetalStory.profile(root: activeRoot, online: communityRun).path, "WINEMSYNC": "1"
             ]) { $1 }
             try? stop.run()
+            // The Online helper stops its own prewarmer and closes the Mac menu host.
             if let process, process.isRunning { process.terminate() }
             return
         }
@@ -427,6 +446,7 @@ final class Game: ObservableObject {
         shaderStatus = nil
         latestReading = nil
         storyInputs = nil
+        activeRoot = nil
         activity = nil; process = nil; foreignPid = nil; tail = nil; stopAsked = nil; since = nil
         if let s = stats.summary { last = s; if !runKey.isEmpty { played?(runKey, s) } }
         runKey = ""
@@ -462,16 +482,29 @@ final class Game: ObservableObject {
     }
 
     static func gamePids() -> [pid_t] {
+        runningGames().filter { $0.root == nil }.map { $0.pid }
+    }
+
+    private static func runningGames() -> [(pid: pid_t, root: URL?)] {
         let p = Process(), pipe = Pipe()
         p.executableURL = URL(fileURLWithPath: "/bin/ps")
-        p.arguments = ["-axo", "pid=,comm="]
+        p.arguments = ["-ww", "-axo", "pid=,comm="]
         p.environment = ClientPrivacy.childEnvironment()
         p.standardOutput = pipe
         guard (try? p.run()) != nil else { return [] }
         let d = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
-        return String(decoding: d, as: UTF8.self).split(separator: "\n").compactMap { l in
-            l.lowercased().hasSuffix("\\vodka.exe") ? pid_t(l.split(separator: " ")[0]) : nil
+        let roots = Portable.enabled ? [MetalStory.location(toolkit3: true), MetalStory.location(toolkit3: false)] : []
+        return String(decoding: d, as: UTF8.self).split(separator: "\n").compactMap { line in
+            let fields = line.split(separator: " ", maxSplits: 1)
+            guard fields.count == 2, let pid = pid_t(fields[0]) else { return nil }
+            let name = fields[1].trimmingCharacters(in: .whitespaces)
+            if name.lowercased().hasSuffix("\\vodka.exe") { return (pid, nil) }
+            guard name.hasSuffix("/winmac.exe") else { return nil }
+            for root in roots where name == root.appendingPathComponent("target/engine/x86_64-pc-windows-gnullvm/release/winmac.exe").path {
+                return (pid, root)
+            }
+            return nil
         }
     }
 

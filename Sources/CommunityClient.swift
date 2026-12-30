@@ -112,10 +112,11 @@ enum CommunityClient {
             alert.runModal()
             return
         }
+        let managed = Portable.metalOnline
         let dialog = NSAlert()
         dialog.messageText = "Join \(address)?"
         dialog.informativeText = """
-        VI:MP \(client.rawValue) · \(client.title)
+        VI:MP \(client.rawValue) · \(client.title)\(managed ? " · WinMac preview" : "")
 
         Single-player mods stay off. VI:MP runs under Wine and shows server menus with WebKit. The server sees your IP and player name and can send scripts. Join only servers you trust.
 
@@ -134,11 +135,12 @@ enum CommunityClient {
             return
         }
         let id = UUID().uuidString
-        guard let join = OnlineLaunch(layer: Places.layer, address: address, player: player, session: id,
+        guard let join = OnlineLaunch(layer: managed ? MetalStory.root : Places.layer, address: address, player: player, session: id,
                                       client: client, display: app.choices.onlineDisplayOptions) else { return }
         OnlineName.save(player, remember: entry.remember.state == .on)
         let folder = root.appendingPathComponent("Sessions/\(id)")
-        let roaming = root.appendingPathComponent("free-prefix/drive_c/users").appendingPathComponent(NSUserName())
+        let prefix = managed ? MetalStory.profile(root: MetalStory.root, online: true) : root.appendingPathComponent("free-prefix")
+        let roaming = prefix.appendingPathComponent("drive_c/users").appendingPathComponent(NSUserName())
             .appendingPathComponent("AppData/Roaming/ViMP/client")
         let logs = [folder.appendingPathComponent("mods"), roaming].flatMap { dir in
             ["vimp-\(player).log", "vimp.log"].map { dir.appendingPathComponent($0) }
@@ -149,7 +151,7 @@ enum CommunityClient {
             guard remember && CommunityResult.enabled() else { return }
             CommunityResult.save(result, address: address, version: server.version, client: client, root: CommunityClient.root)
         }
-        app.game.start([], community: join)
+        app.game.start(managed ? app.choices.options : [], community: join)
     }
 
     nonisolated static func connection(_ log: String) -> String {
@@ -231,6 +233,8 @@ private struct CommunityProgress {
     var welcomed = false
     var result: CommunityResult?
     private var spawned = false
+    private var noSpawn = false
+    private var joinedLabel: String { noSpawn ? "Joined · No freeroam spawn" : "Joined" }
     private var packetsAfterSpawn = 0
     private var pageClosed = false
 
@@ -240,6 +244,13 @@ private struct CommunityProgress {
               let range = Range(stamp.range, in: line) else { return }
         let text = line[range.upperBound...]
         let welcome = "welcome: we are player "
+        // The server description can arrive just before the welcome. Never show
+        // server-supplied names, and never treat a missing spawn as an entry.
+        if text.hasPrefix("freeroam: server ") {
+            noSpawn = text.hasSuffix(", no spawn point")
+            if welcomed && !spawned && !pageClosed && lastFailure == nil { label = joinedLabel }
+            return
+        }
         if text.hasPrefix(welcome) {
             let id = text.dropFirst(welcome.count)
             guard let number = UInt16(id), number > 0, String(number) == id else { return }
@@ -248,7 +259,7 @@ private struct CommunityProgress {
             pageClosed = false
             packetsAfterSpawn = 0
             lastFailure = nil
-            label = "Joined"
+            label = joinedLabel
         } else if text.hasPrefix("refused: ") {
             let reason = text.dropFirst("refused: ".count)
             if (reason.hasPrefix("Files not allowed on this server:") ||
@@ -275,6 +286,7 @@ private struct CommunityProgress {
             label = "Disconnected"
             lastFailure = label
         } else if text.hasPrefix("connecting: ") {
+            noSpawn = false
             label = welcomed ? "Reconnecting" : "Connecting"
         } else if welcomed && lastFailure == nil {
             if text == "nui: the page window went away" {
@@ -282,7 +294,7 @@ private struct CommunityProgress {
                 label = "Connected · Server menu closed unexpectedly"
             } else if text == "nui: the page window is ready" {
                 pageClosed = false
-                label = spawned ? "In game" : "Joined"
+                label = spawned ? "In game" : joinedLabel
             } else if text.hasPrefix("freeroam: at the spawn point (try ") {
                 spawned = true
                 if !pageClosed { label = "In game" }

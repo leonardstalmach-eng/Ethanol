@@ -25,9 +25,9 @@ struct SetupView: View {
             return done ? "Game folder connected" : "Connect your game folder"
         case .exe: return done ? "Scarlett found" : "Locate the executable"
         case .engine where model.metalStep:
-            if done { return "Story engine ready" }
+            if done { return "WinMac ready" }
             if model.candidateInstalled { return "WinMac is installed" }
-            return model.metalImage == nil ? "Get Apple’s toolkit" : "Install the Story engine"
+            return model.metalImage == nil ? "Get Apple’s toolkit" : "Install WinMac"
         case .engine: return done ? "Engine connected" : model.suggestion != nil ? "Use your existing engine" : "Connect an engine"
         case .runtime:
             if model.state.runtime { return done ? "Runtime installed" : "Online profile missing" }
@@ -37,7 +37,7 @@ struct SetupView: View {
         case .finish:
             switch model.mode {
             case .story: return "Ready for Story"
-            case .online: return "Ready for Online"
+            case .online: return model.state.metal ? "Online setup complete" : "Ready for Online"
             case .files: return "Ready to browse"
             }
         }
@@ -56,12 +56,15 @@ struct SetupView: View {
         case .folder:
             if !done && model.state.folder { return "Missing " + model.missing.joined(separator: ", ") + ". You can still browse files." }
             if done { return model.folder?.lastPathComponent ?? "" }
-            return model.mode == .files ? "Drop the folder containing your .rpf files here. No engine needed." :
-                "Drop your GTA VI folder here, with Scarlett alongside it or inside."
+            if model.mode == .files { return "Drop the folder containing your .rpf files here. No engine needed." }
+            let hint = "Drop your GTA VI folder here, with Scarlett alongside it or inside."
+            return model.mode == .online && model.state.managed ? hint + " WinMac Online is experimental." : hint
         case .exe: return done ? model.game?.lastPathComponent ?? "" : "Drop game_scarlett_master.exe here or select it in Finder."
         case .engine where model.metalStep:
             if done || model.candidateInstalled {
-                return "WinMac 0.1.22  ·  GPTK " + model.toolkitVersion + (model.toolkit3 ? "  ·  Experimental" : "")
+                let info = "WinMac 0.1.22  ·  GPTK " + model.toolkitVersion
+                if model.mode == .online { return info + "  ·  Experimental Online. Story shares this toolkit." }
+                return info + (model.toolkit3 ? "  ·  Experimental" : "")
             }
             if model.toolkit3 {
                 return (model.metalImage == nil ? "Save Apple’s 3.0 DMG to Downloads. " : "Apple’s 3.0 image selected. ") +
@@ -74,9 +77,7 @@ struct SetupView: View {
         case .engine:
             if done { return model.engine?.lastPathComponent ?? "" }
             if let suggestion = model.suggestion { return "Found \(suggestion.lastPathComponent) in your Ethanol library. Review it before connecting." }
-            return model.mode == .online ?
-                "VI:MP needs a compatible Ethanol Engine. Drop your Engine folder or earlier portable app. WinMac is for Story only." :
-                "Choose a trusted Ethanol Engine or earlier portable app. Automatic setup needs macOS 15+ and 16 GB of memory."
+            return "Choose a trusted Ethanol Engine or earlier portable app. Automatic setup needs macOS 15+ and 16 GB of memory."
         case .runtime:
             if model.state.runtime {
                 return done ? "Wine 11 and D3DMetal 3.0 are installed on this Mac." :
@@ -84,11 +85,14 @@ struct SetupView: View {
             }
             if let image = model.dmg { return image.lastPathComponent + "  ·  Allow 3 GB" }
             return "Save Apple’s Game Porting Toolkit 3.0 to Downloads, or drop its disk image here. Allow 3 GB for setup."
-        case .clients: return "VI:MP Stable and Beta with the Mac menu helper. About 32 MB from VI:MP. Story mods stay off in Online."
+        case .clients:
+            let clients = "VI:MP Stable and Beta with the Mac menu helper. About 32 MB from VI:MP."
+            return clients + (model.state.managed ? " WinMac Online is experimental. Story mods stay off." : " Story mods stay off in Online.")
         case .finish:
             switch model.mode {
             case .story where model.state.metal: return "WinMac 0.1.22  ·  The first launch prepares shaders. Press Play to start, then F10 for in-game settings."
             case .story: return "Choose your settings in the launcher. The game starts when you press Play."
+            case .online where model.state.metal: return "WinMac Online is experimental. Server support varies. You’ll confirm your name and server before joining."
             case .online: return "Pick a community server. You’ll confirm your name before joining."
             case .files: return "Browse \(model.folder?.lastPathComponent ?? "your folder") in read-only mode. Press ⌘1 to return."
             }
@@ -113,7 +117,9 @@ struct SetupView: View {
                 DotText(text: "ETHANOL", pitch: 4.3)
                 Spacer()
                 CopyPromptButton(inSetup: true) {
-                    SetupPrompt.current(image: model.dmg, wantsOnline: model.mode == .online, filesOnly: model.mode == .files, autoStory: model.state.autoStory, toolkit3: model.toolkit3)
+                    SetupPrompt.current(image: model.state.managed ? model.metalImage : model.dmg,
+                                        wantsOnline: model.mode == .online, filesOnly: model.mode == .files,
+                                        autoEngine: model.state.managed, toolkit3: model.toolkit3)
                 }
             }
             .padding(.top, 40)
@@ -210,7 +216,7 @@ struct SetupView: View {
                     if model.metalStep && model.state.metal {
                         action(model.toolkit3 ? "Try GPTK 4" : "Try GPTK 3", primary: false) { model.switchToolkit() }
                     }
-                    if model.mode == .story && model.step == .engine && !model.state.metal && MetalStory.supported {
+                    if model.step == .engine && !model.state.metal && MetalStory.supported {
                         action("Use WinMac", primary: false) { model.offerMetal() }
                     }
                 }
@@ -234,7 +240,7 @@ struct SetupView: View {
                             action("Use WinMac") { model.useMetal() }
                         } else {
                             action("Choose DMG", primary: false) { model.choose(.runtime) }
-                            if model.metalImage != nil { action("Install WinMac") { model.installStory() } }
+                            if model.metalImage != nil { action("Install WinMac") { model.installWinMac() } }
                             else { action("Get from Apple") { model.getApple() } }
                         }
                     }
@@ -245,7 +251,7 @@ struct SetupView: View {
                         Button("Choose engine") { model.choose(.engine) }
                         Button(model.toolkit3 ? "Use GPTK 4" : "Try GPTK 3") { model.switchToolkit() }
                         if !model.prepared && !model.candidateInstalled {
-                            Button("Download WinMac") { model.downloadStory() }
+                            Button("Download WinMac") { model.downloadWinMac() }
                         }
                     }.buttonStyle(.plain).font(.system(size: 12, weight: .medium))
                 }

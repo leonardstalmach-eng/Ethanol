@@ -386,7 +386,7 @@ struct Main: View {
         case .ready: return game.needsSetup ? "GTA VI  ·  Setup required" : "GTA VI  ·  Ready"
         case .starting: return "Starting"
         case .stopping: return "Closing"
-        case .running where game.metalRun: return "Story  ·  Frames per second"
+        case .running where game.metalRun: return game.communityRun ? "Online  ·  Frames per second" : "Story  ·  Frames per second"
         case .running: return "Frames per second"
         case .failed(let why): return why
         }

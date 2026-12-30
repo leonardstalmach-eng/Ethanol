@@ -130,6 +130,12 @@ enum Checks {
         c.menu = .funny
         check(c.options.contains("--mods") && !c.options.contains("--online-vimp"), "custom mods stay in single-player")
         c.borderless = false
+        let noSpawn = "[19:00] freeroam: server example (1/32 players), no spawn point"
+        let joined = noSpawn + "\n[19:00] welcome: we are player 2\n[19:01] nui: the page window is ready"
+        check(CommunityClient.connection(noSpawn) == "Waiting for VI:MP" &&
+              CommunityClient.connection(joined) == "Joined · No freeroam spawn" &&
+              CommunityClient.connection(joined + "\n[19:02] freeroam: at the spawn point (try 1)") == "In game",
+              "server menus and missing spawns stay distinct from confirmed gameplay")
         let betaRefusal = "[19:00] welcome: we are player 2\n[19:01] refused: This server checks the game's program files and does not take: d3d12_eb_shim.dll"
         check(CommunityClient.connection(betaRefusal) == "Server blocks the Mac graphics driver" &&
               CommunityClient.connection("[19:00] refused: Files not allowed on this server: d3d12_eb_shim.dll") ==
@@ -175,23 +181,50 @@ enum Checks {
             try? fm.copyItem(at: engineFixture, to: dir.appendingPathComponent("Engine-" + String(version)))
         }
         check(EngineImport.suggested(in: dir)?.lastPathComponent == "Engine-12", "suggest the newest complete prior engine")
-        var metalSetup = SetupState(python: true, folder: true, complete: true, exe: true, autoStory: true)
-        check(metalSetup.next(.story) == .engine && !metalSetup.steps(.story).contains(.runtime),
-              "WinMac includes its own runtime")
+        var metalSetup = SetupState(python: true, folder: true, complete: true, exe: true, autoEngine: true)
+        check(metalSetup.next(.story) == .engine && !metalSetup.steps(.story).contains(.runtime) &&
+              metalSetup.next(.online) == .engine && metalSetup.steps(.online) == [.folder, .exe, .engine, .clients],
+              "both WinMac modes include their own runtime and Online adds VI:MP")
         metalSetup.metal = true
-        check(metalSetup.next(.story) == .finish && metalSetup.next(.online) == .engine,
-              "WinMac cannot satisfy Online setup")
+        check(metalSetup.next(.story) == .finish && metalSetup.next(.online) == .clients,
+              "WinMac Online still requires the separate clients")
+        metalSetup.clients = true
+        check(metalSetup.next(.online) == .finish && metalSetup.steps(.files) == [.folder],
+              "managed Online does not depend on legacy runtime or prefix files")
         metalSetup.engine = true
-        check(metalSetup.next(.online) == .runtime && metalSetup.next(.story) == .finish,
-              "WinMac and an Online engine can coexist")
-        let managedPrompt = SetupPrompt.standalone(folder: nil, engine: false, autoStory: true)
+        metalSetup.metal = false
+        check(metalSetup.next(.online) == .engine && metalSetup.next(.story) == .engine,
+              "a legacy engine cannot satisfy a pending WinMac toolkit switch")
+        check(Portable.usesMetalOnline(story: true, legacy: false, preference: nil) &&
+              !Portable.usesMetalOnline(story: true, legacy: true, preference: nil) &&
+              Portable.usesMetalOnline(story: true, legacy: true, preference: true) &&
+              !Portable.usesMetalOnline(story: true, legacy: true, preference: false) &&
+              !Portable.usesMetalOnline(story: false, legacy: true, preference: true),
+              "upgrades keep configured legacy Online until an explicit WinMac switch")
+        let managedPrompt = SetupPrompt.standalone(folder: nil, engine: false, autoEngine: true)
         check(managedPrompt.contains("WinMac") && managedPrompt.contains("4.0 beta 4") &&
               !managedPrompt.contains("Microsoft") && !managedPrompt.contains("3.0") && !managedPrompt.contains(dir.path),
               "managed Story prompt avoids legacy toolkit and paths")
-        let experimental = SetupPrompt.standalone(folder: nil, engine: false, autoStory: true, toolkit3: true)
+        let experimental = SetupPrompt.standalone(folder: nil, engine: false, autoEngine: true, toolkit3: true)
         check(experimental.contains("3.0 (experimental") && !experimental.contains("4.0 beta") &&
               MetalStory.location(toolkit3: true) != MetalStory.location(toolkit3: false),
               "toolkit 3 and 4 have independent Story profiles and setup prompts")
+        let onlinePrompt = SetupPrompt.standalone(folder: fixture, game: gameExe, wantsOnline: true,
+                                                   engine: false, autoEngine: true)
+        check(onlinePrompt.contains("WinMac Online is experimental") && onlinePrompt.contains("4.0 beta 4") &&
+              onlinePrompt.contains("Bink2Scarlett.dll") && onlinePrompt.contains("Download for the Online clients") &&
+              onlinePrompt.contains("Open Online") && !onlinePrompt.contains("Open launcher") && !onlinePrompt.contains("Microsoft"),
+              "managed Online prompt covers title libraries, selected toolkit and client download")
+        let online3 = SetupPrompt.standalone(folder: nil, image: true, wantsOnline: true, engine: false,
+                                             autoEngine: true, toolkit3: true)
+        check(online3.contains("selected Game Porting Toolkit 3.0") && !online3.contains("Get from Apple") &&
+              !online3.contains("4.0 beta") && online3.contains("Open Online"),
+              "Online respects the experimental GPTK 3 selection and detected image")
+        let onlineProfiles = [true, false].map { MetalStory.profile(root: MetalStory.location(toolkit3: $0), online: true) }
+        check(onlineProfiles[0] != onlineProfiles[1] && onlineProfiles.allSatisfy {
+            $0.deletingLastPathComponent().deletingLastPathComponent().path == Portable.mp.path &&
+            $0.lastPathComponent == "prefix" && !$0.path.contains("wineprefix-play")
+        }, "WinMac Online uses a distinct Wine prefix for each toolkit, outside Story")
         let split = dir.appendingPathComponent("My file & other/game_scarlett_master.exe")
         let env = MetalStory.environment(root: dir, folder: fixture, executable: split,
                                         options: ["--res", "1920x1080", "--scale", "0.58", "--menu"], showFPS: false)
@@ -258,6 +291,11 @@ enum Checks {
               partial.contains("selected Game Porting Toolkit") && partial.contains("Download") && partial.contains("Open Online"),
               "Online prompt names only missing archives and reuses an existing executable and disk image")
         for file in Portable.missing(fixture) { try? Data("RPF9".utf8).write(to: fixture.appendingPathComponent(file)) }
+        let winMacReady = SetupPrompt.standalone(folder: fixture, game: gameExe, runtime: true, clients: true,
+                                                 wantsOnline: true, autoEngine: true)
+        check(winMacReady.contains("Open Online") && winMacReady.contains("experimental") &&
+              ["Install", "Download", "profile is missing", "Open launcher"].allSatisfy { !winMacReady.contains($0) },
+              "a complete WinMac Online install skips legacy profile recovery and downloads")
         let ready = SetupPrompt.standalone(folder: fixture, game: gameExe, runtime: true,
                                            clients: true, profile: true, wantsOnline: true)
         check(ready.contains("server list") && ready.contains("Auto") && ready.contains("Open Online") &&
@@ -274,7 +312,8 @@ enum Checks {
         let local = SetupPrompt.local(engineFound: false)
         check(local.contains("engine folder") && local.contains("immediately launches") &&
               !SetupPrompt.local(engineFound: true).contains("Choose Folder"), "local prompt handles the separate engine picker")
-        let prompts = [fresh, emptyFiles, files, partial, ready, storyReady, noProfile, local]
+        let prompts = [fresh, emptyFiles, files, partial, ready, storyReady, noProfile, local,
+                       managedPrompt, experimental, onlinePrompt, online3, winMacReady]
         check(prompts.allSatisfy { text in
             text.contains("Never launch the game or join a server") && text.contains("approvals to me") &&
             !text.contains(dir.lastPathComponent) && !text.contains(fixture.path) && !text.contains(gameExe.path)

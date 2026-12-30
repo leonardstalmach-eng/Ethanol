@@ -89,13 +89,23 @@ enum Portable {
         CommunityBuild.allCases.allSatisfy { $0.available(in: mp) } &&
         fm.isExecutableFile(atPath: mp.appendingPathComponent("0.4.0/nui-local/vimp-nui-host").path)
     }
-    static var ready: Bool {
-        hasPython && hasGame && (MetalStory.selected ?
-            MetalStory.installed && directory.map { StoryInputs.missing(in: $0).isEmpty } == true :
-            hasRuntime && hasEngine)
+    private static var metalReady: Bool {
+        MetalStory.installed && directory.map { StoryInputs.missing(in: $0).isEmpty } == true
     }
+    static var ready: Bool { hasPython && hasGame && (MetalStory.selected ? metalReady : hasRuntime && hasEngine) }
     static var hasOnlineProfile: Bool { nonempty(mp.appendingPathComponent("free-prefix/system.reg")) }
-    static var onlineReady: Bool { hasPython && hasGame && hasEngine && hasRuntime && onlineFiles && hasOnlineProfile }
+    // A previous release allowed a WinMac Story install alongside legacy Online.
+    // Keep that route on upgrade unless the player switches Online explicitly.
+    static func usesMetalOnline(story: Bool, legacy: Bool, preference: Bool?) -> Bool {
+        story && (preference ?? !legacy)
+    }
+    static var metalOnline: Bool {
+        usesMetalOnline(story: MetalStory.selected, legacy: hasEngine && hasRuntime && hasOnlineProfile,
+                        preference: UserDefaults.standard.object(forKey: "winMacOnline") as? Bool)
+    }
+    static var onlineReady: Bool {
+        hasPython && hasGame && onlineFiles && (metalOnline ? metalReady : hasEngine && hasRuntime && hasOnlineProfile)
+    }
 
     static func environment() -> [String:String] {
         var env = ["ETHANOL_PORTABLE_HOME": root.path, "ETHANOL_PYTHON": python.path,
@@ -142,13 +152,14 @@ struct SetupState {
     var python = false, folder = false, complete = false, exe = false, engine = false
     var runtime = false, profile = false, clients = false
     var metal = false
-    var autoStory = false
+    var autoEngine = false
+    var managed: Bool { autoEngine || metal }
     func steps(_ mode: SetupMode) -> [SetupStep] {
         var list: [SetupStep] = python ? [] : [.python]
         list.append(.folder)
         if mode != .files {
             list += [.exe, .engine]
-            if mode != .story || (!metal && !autoStory) { list.append(.runtime) }
+            if !managed { list.append(.runtime) }
         }
         if mode == .online { list.append(.clients) }
         return list
@@ -158,7 +169,7 @@ struct SetupState {
         case .python: return python
         case .folder: return folder && (mode == .files || complete)
         case .exe: return exe
-        case .engine: return mode == .story && (autoStory || metal) ? metal : engine
+        case .engine: return managed ? metal : engine
         case .runtime: return runtime && (mode != .online || profile)
         case .clients: return clients
         case .finish: return next(mode) == .finish
@@ -200,31 +211,32 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         selectStep(.engine)
     }
     @Published var fetchingMetal = false
-    var metalStep: Bool { mode == .story && step == .engine && (state.autoStory || state.metal) }
-    var autoOffer: Bool { mode == .story && state.autoStory && !state.metal && suggestion == nil }
+    var metalStep: Bool { mode != .files && step == .engine && state.managed }
+    var autoOffer: Bool { mode != .files && state.autoEngine && !state.metal && suggestion == nil }
     private func gameAttached() {
         advance()
         if !picture && autoDownload && autoOffer && step == .engine && !prepared && !candidateInstalled {
-            downloadStory()
+            downloadWinMac()
         }
     }
-    func downloadStory() {
+    func downloadWinMac() {
         guard metalStep, !active, state.python, !picture else { return }
         guard !candidateInstalled else { useMetal(); return }
         fetchingMetal = true
         run("engine_setup", ["--dest", candidate.path])
     }
-    func installStory() {
+    func installWinMac() {
         guard metalStep, let metalImage, !active, !picture else { return }
         stopWatching()
         fetchingMetal = false
         run("engine_setup", ["--dest", candidate.path, "--dmg", metalImage.path])
     }
     func useMetal() {
-        guard candidateInstalled else { message = "Check your Story engine installation."; return }
+        guard candidateInstalled else { message = "Check your WinMac installation."; return }
         tryingMetal = false
         UserDefaults.standard.set(toolkit3, forKey: "storyGPTK3")
         UserDefaults.standard.set(true, forKey: "winMacStory")
+        if mode == .online { UserDefaults.standard.set(true, forKey: "winMacOnline") }
         advance()
     }
     @Published var message = ""
@@ -248,10 +260,11 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         state = SetupState(python: Portable.hasPython, folder: browse, complete: missing.isEmpty,
                            exe: game.map(Portable.executable) == true, engine: Portable.hasEngine,
                            runtime: runtime, profile: Portable.hasOnlineProfile, clients: Portable.onlineFiles)
-        state.metal = MetalStory.selected && toolkit3 == MetalStory.toolkit3 && candidateInstalled
-        state.autoStory = MetalStory.supported && (!state.engine || MetalStory.selected || tryingMetal)
+        let selected = mode == .online ? Portable.metalOnline : MetalStory.selected
+        state.metal = mode != .files && selected && toolkit3 == MetalStory.toolkit3 && candidateInstalled
+        state.autoEngine = mode != .files && MetalStory.supported && (!state.engine || selected || tryingMetal)
         suggestion = state.engine ? nil : EngineImport.suggested(in: Portable.root)
-        if mode == .story && state.autoStory && (suggestion == nil || state.metal || tryingMetal),
+        if state.managed && (suggestion == nil || state.metal || tryingMetal),
            let folder, missing.isEmpty {
             missing = StoryInputs.missing(in: folder)
             state.complete = missing.isEmpty
@@ -385,7 +398,7 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
             else if mode == .files { self.attach(url, as: .folder) }
             else if ext == "exe" { self.attach(url, as: .exe) }
             else if ext == "dmg" {
-                self.selectStep(mode == .story && self.state.autoStory ? .engine : .runtime)
+                self.selectStep(self.state.managed ? .engine : .runtime)
                 self.attach(url, as: .runtime)
             }
             else if ext == "app" || EngineImport.resolve(url) != nil { self.attach(url, as: .engine) }
@@ -466,6 +479,7 @@ final class SetupController: NSObject, ObservableObject, NSWindowDelegate {
         UserDefaults.standard.set(selected.path, forKey: "clientEngine")
         tryingMetal = false
         if mode == .story { UserDefaults.standard.set(false, forKey: "winMacStory") }
+        if mode == .online { UserDefaults.standard.set(false, forKey: "winMacOnline") }
         Portable.publish()
         advance()
     }
