@@ -1,0 +1,17 @@
+#!/bin/bash
+# Run from a logged-in macOS desktop. No game, account or remote server needed.
+set -euo pipefail
+cd "$(dirname "$0")"
+app="${1:-build/Ethanol.app}"
+bin="$app/Contents/MacOS/Ethanol"
+codesign --verify --deep --strict "$app"
+test -x "$bin"
+python="${PYTHON:-python3}"
+"$python" -IB -c 'import sys; assert (3,12) <= sys.version_info < (3,15), "Use Python 3.12, 3.13 or 3.14"'
+PYTHONPATH="$PWD/viewer" "$python" -B -m unittest discover -s tests
+home="$(mktemp -d)"
+trap 'rm -rf "$home"' EXIT
+export HOME="$home" CFFIXED_USER_HOME="$home"
+"$bin" --check
+"$python" -IB -c 'import subprocess, sys
+subprocess.run([sys.argv[1], "--files-smoke-test"], timeout=60, check=True)' "$bin"

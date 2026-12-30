@@ -1,0 +1,8 @@
+# Credits and dependencies
+
+The Ethanol launcher, viewer and integration code in this distribution are licensed under [GPL version 3](LICENSE). The client is built on work from the VODKA project by skuza-oss and contributors. The engine is supplied separately.
+
+* The Story menu uses names and identifiers adapted and regrouped in `lists.json` from the GTA VI NativeDB by ScriptHook VI contributors (modpapi/scripthook-vi, commit `505c54a`, dataset `1794606036`), via [ViceHook](https://github.com/0x000NULL/vicehook). The data carries a [Creative Commons Attribution 4.0 licence](licenses/LICENSE-nativedb). See also the [ViceHook MIT notice](licenses/VICEHOOK_LICENSE).
+* VI:MP © 2026 VI:MP contributors. The optional clients and Mac page helper are downloaded separately from VI:MP and remain subject to their own licence. Ethanol is independent of VI:MP.
+* Python, Rosetta, Apple Game Porting Toolkit, the Microsoft Windows SDK and Wine through Sikarugir are separate dependencies. Setup identifies the applicable components. Review their terms before installing them.
+* Grand Theft Auto VI and the associated names belong to their respective owners. Ethanol is an independent community project. This distribution contains no game, publisher assets or game licence.

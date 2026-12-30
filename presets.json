@@ -1,0 +1,32 @@
+{
+  "measured": "NORMAL, SPRINT and BOOST on Dec 30 with the menu enabled. Other rows from Dec 22, 2026. Two runs each",
+  "presets": [
+    { "id": "normal", "name": "NORMAL", "about": "720p with 50% people and traffic",
+      "picks": { "size": "1280x720", "upscaler": "metalfx", "scale": "0.67", "frameGen": false, "people": "50%", "traffic": "50%" },
+      "speed": { "standing": 28.1, "sprinting": 25.3, "lowest": 22.4 } },
+    { "id": "sprint", "name": "SPRINT", "about": "720p with very light traffic",
+      "picks": { "size": "1280x720", "upscaler": "metalfx", "scale": "0.67", "frameGen": false, "people": "10%", "traffic": "10%" },
+      "speed": { "standing": 29.4, "sprinting": 25.7, "lowest": 23.4 } },
+    { "id": "boost", "name": "BOOST", "about": "1080p with lighter streets",
+      "picks": { "size": "1920x1080", "upscaler": "metalfx", "scale": "0.50", "frameGen": false, "people": "25%", "traffic": "25%" },
+      "speed": { "standing": 25.4, "sprinting": 22.2, "lowest": 20.4 } },
+    { "id": "steady", "name": "STEADY", "about": "720p with lighter streets",
+      "picks": { "size": "1280x720", "upscaler": "metalfx", "scale": "0.67", "frameGen": false, "people": "25%", "traffic": "25%" },
+      "speed": { "standing": 32.6, "sprinting": 29.1, "lowest": 27.1 } },
+    { "id": "fluid", "name": "FLUID", "about": "Smoothest motion, slight delay",
+      "picks": { "size": "1280x720", "upscaler": "metalfx", "scale": "0.67", "frameGen": true, "people": "50%", "traffic": "50%" },
+      "speed": { "standing": 29.7, "sprinting": 26.7, "lowest": 23.2 } },
+    { "id": "city", "name": "CITY", "about": "Every person and car the game wants",
+      "picks": { "size": "1280x720", "upscaler": "metalfx", "scale": "0.67", "frameGen": false, "people": "default", "traffic": "default" },
+      "speed": { "standing": 28.7, "sprinting": 26.5, "lowest": 24.6 } },
+    { "id": "sharp", "name": "SHARP", "about": "Sharper picture at 1080p",
+      "picks": { "size": "1920x1080", "upscaler": "metalfx", "scale": "0.67", "frameGen": false, "people": "50%", "traffic": "50%" },
+      "speed": { "standing": 23.2, "sprinting": 22.4, "lowest": 21.1 } },
+    { "id": "detail", "name": "DETAIL", "about": "Sharpest picture at 1440p",
+      "picks": { "size": "2560x1440", "upscaler": "metalfx", "scale": "0.50", "frameGen": false, "people": "50%", "traffic": "50%" },
+      "speed": { "standing": 22.2, "sprinting": 20.9, "lowest": 19.7 } },
+    { "id": "safe", "name": "SAFE", "about": "720p window without mods", "safe": true,
+      "picks": { "size": "1280x720", "upscaler": "fsr", "scale": "0.67", "frameGen": false, "people": "default", "traffic": "default" },
+      "speed": { "standing": 23.8, "sprinting": 23.0, "lowest": 20.9 } }
+  ]
+}

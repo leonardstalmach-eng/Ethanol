@@ -1,0 +1,319 @@
+<!doctype html>
+<html class="ethanol" lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ethanol · Game files</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--fg:#fff;--sub:#aaa;--panel:#141414;--line:#282828;--hover:#242424;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+:root.light{color-scheme:light;--bg:white;--fg:#080808;--sub:#555;--panel:#f4f4f4;--line:#ddd;--hover:#e9e9e9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;height:100vh;overflow:hidden}
+button,input,select{font:inherit;color:inherit;background:var(--panel);border:1px solid transparent;min-width:0;border-radius:10px;padding:8px 12px}
+button,select{cursor:pointer}
+button:disabled{opacity:.42;cursor:default}
+button:hover:enabled,select:hover{background:var(--hover)}
+:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+[hidden]{display:none!important}
+header,footer,.line{display:flex;align-items:center;gap:12px}
+header{height:68px;border-bottom:1px solid var(--line);padding:0 24px;gap:24px;user-select:none;-webkit-user-select:none}
+body.mac-native header{padding-left:84px}
+header svg{flex:none}
+.search{width:min(43%,500px);position:relative;margin:0 auto}
+.search input{width:100%;padding:8px 48px 8px 39px;border-radius:22px}
+.search svg,.search kbd{position:absolute;pointer-events:none;color:var(--sub)}
+.search svg{top:11px;left:14px}
+.search kbd{top:10px;right:17px;font:13px var(--mono)}
+.label,h1,#returnLauncher{font:600 11px/1.4 var(--mono);letter-spacing:.075em;text-transform:uppercase}
+.label{color:var(--sub)}
+#returnLauncher{border-radius:24px;padding:10px 19px;background:var(--fg);color:var(--bg)}
+#returnLauncher:hover{opacity:.8}
+main{display:grid;grid-template-columns:clamp(355px,32vw,475px) minmax(0,1fr);height:calc(100vh - 68px)}
+aside{border-right:1px solid var(--line);min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.controls{padding:16px;border-bottom:1px solid var(--line)}
+h1{font-size:13px;margin:0}
+.line{justify-content:space-between}
+#total{margin-right:auto}
+#reloadFiles,#back,#reset{background:none;color:var(--sub);padding:4px 8px;font-size:13px}
+#reloadFiles:hover,#back:hover,#reset:hover{color:var(--fg)}
+.filters{display:grid;grid-template-columns:1.24fr 1fr 1fr;gap:6px;margin-top:12px}
+select{font-size:12px;padding:7px;max-width:100%;text-overflow:ellipsis}
+#list{overflow:auto;padding:8px}
+.row{width:100%;display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;background:none;padding:11px 9px;text-align:left}
+.row[aria-current=true],.row[aria-current=true]:hover{color:var(--bg);background:var(--fg)}
+.badge{padding:5px 0;border:1px solid var(--line);border-radius:7px;color:var(--sub);font:600 10px var(--mono);text-align:center;letter-spacing:.03em;text-transform:uppercase}
+.row[aria-current=true] :is(.badge,small){color:inherit;opacity:.76}
+.ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+strong{font-weight:550}
+small,.note{color:var(--sub);font-size:12px}
+.size{font:11px var(--mono)}
+footer{border-top:1px solid var(--line);padding:11px 16px;justify-content:space-between;font:12px var(--mono)}
+footer button{padding:5px 12px;font-size:16px}
+#detail{overflow:auto;padding:clamp(24px,4vw,70px)}
+#detail>*{margin-inline:auto;max-width:950px}
+h2{font-size:clamp(26px,3vw,46px);line-height:1.08;letter-spacing:-.045em;overflow-wrap:anywhere;margin:22px 0 12px;font-weight:600}
+h3{font-size:17px;font-weight:570;margin:32px 0 14px;letter-spacing:-.015em}
+.path,.note,dd,pre{overflow-wrap:anywhere}
+.path{color:var(--sub);font:12px/1.55 var(--mono);user-select:all;-webkit-user-select:all}
+.note{font-size:14px;line-height:1.6}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:30px 0 32px;gap:10px}
+.stats>*{display:grid;gap:5px;border-radius:15px;padding:18px 16px;background:var(--panel);text-align:left}
+.stats b{font-size:clamp(22px,2.4vw,34px);line-height:1.25;letter-spacing:-.04em;font-weight:520;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px}
+.tile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;text-align:left;padding:14px 16px;border:1px solid var(--line);background:var(--bg)}
+.tile small{font:12px var(--mono);align-self:center}
+.meter{height:3px;grid-column:span 2;background:var(--line)}
+.meter i{height:100%;display:block;background:var(--fg)}
+table{width:100%;text-align:left;border-collapse:collapse;font:12px/1.65 var(--mono)}
+th,td{border-bottom:1px solid var(--line);padding:12px 4px;white-space:nowrap}
+th{font:11px var(--mono);text-transform:uppercase;letter-spacing:.04em}
+th,td:first-child,td:last-child{color:var(--sub)}
+td:nth-child(2){font:14px -apple-system,BlinkMacSystemFont,sans-serif}
+.table-wrap{overflow:auto}
+dl{margin-block:0;display:grid;grid-template-columns:auto minmax(0,1fr);border-top:1px solid var(--line)}
+dt,dd{margin:0;padding:12px 0;border-bottom:1px solid var(--line)}
+dt{padding-right:25px;color:var(--sub)}
+dd{font:12px/1.75 var(--mono);text-align:right}
+pre{white-space:pre-wrap;tab-size:2;padding:20px;font:12px/1.65 var(--mono);background:var(--panel);border-radius:15px;max-height:58vh;overflow:auto}
+img,video,audio{display:block;max-height:56vh;max-width:100%;margin:24px auto;border-radius:12px;background:var(--panel)}
+video,audio{width:100%}
+.empty{padding:25px 12px;text-align:center;color:var(--sub)}
+@media(max-width:1080px){header{gap:14px}header .label{display:none}.stats>*{padding:14px 11px}#detail{padding:26px}}
+</style>
+</head>
+<body>
+<header id="bar">
+  <svg id="brand" role="img" aria-label="Ethanol" width="164" height="28" viewBox="0 0 164 28" fill="currentColor"></svg>
+  <div class="search">
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="8" r="6"/><path d="M12.5 12.5L18 18"/></svg>
+    <input id="globalSearch" type="search" aria-label="Search game files" placeholder="Search files and folders" spellcheck="false" autocomplete="off">
+    <kbd>⌘F</kbd>
+  </div>
+  <span class="label">● &nbsp;Read only</span>
+  <button id="returnLauncher">← &nbsp;Launcher</button>
+</header>
+<main>
+  <aside aria-label="Game files">
+    <div class="controls">
+      <div class="line"><h1>Game files</h1><small id="total" aria-live="polite"></small><button id="reloadFiles">↻ &nbsp;Refresh</button></div>
+      <div class="filters">
+        <select id="folder" aria-label="Top folder"><option value="">All folders</option></select>
+        <select id="fileType" aria-label="File type"><option value="">All types</option></select>
+        <select id="sort" aria-label="Order"><option value="path">Path</option><option value="name">Name</option><option value="size">Largest</option><option value="ext">Type</option></select>
+      </div>
+    </div>
+    <div id="list" aria-label="Matching files"></div>
+    <footer><button id="prev" aria-label="Previous page" disabled>←</button><span id="page">Scanning…</span><button id="next" aria-label="Next page" disabled>→</button></footer>
+  </aside>
+  <article id="detail" aria-label="File preview" tabindex="0"><p class="note">Reading the attached folder…</p></article>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const host = window.webkit?.messageHandlers?.nativeHost;
+document.documentElement.classList.toggle("light", window.ethanolAppearance === "light");
+$("returnLauncher").hidden = !host;
+$("returnLauncher").onclick = () => host?.postMessage({action:"launcher"});
+$("bar").onmousedown = e => {
+  if (e.button===0 && !e.target.closest("button,.search")) host?.postMessage({action:e.detail===2?"zoomWindow":"dragWindow"});
+};
+const title = [[31,16,16,30,16,16,31],[31,4,4,4,4,4,4],[17,17,17,31,17,17,17],[14,17,17,31,17,17,17],[17,25,25,21,19,19,17],[14,17,17,17,17,17,14],[16,16,16,16,16,16,31]];
+title.forEach((letter,i)=>letter.forEach((bits,y)=>{
+  for(let x=0;x<5;x++) if(bits & (16>>x)){
+    const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    c.setAttribute("cx",2+i*24+x*4); c.setAttribute("cy",2+y*4); c.setAttribute("r",1.64);
+    $("brand").append(c);
+  }
+}));
+const list=$("list"), detail=$("detail"), search=$("globalSearch"), type=$("fileType"), folder=$("folder"), sort=$("sort");
+const chunk=100;
+let data={items:[]}, filtered=[], selected=null, page=0, version=0;
+function node(tag,text,cls){
+  const n=document.createElement(tag);
+  if(text!==undefined)n.textContent=text;
+  if(cls)n.className=cls;
+  return n;
+}
+function fmt(n){return n.toLocaleString();}
+function bytes(n){
+  let i=0;
+  while(n>=1024 && i<4){i++;n/=1024;}
+  return n.toLocaleString(undefined,{maximumFractionDigits:i?2:0})+" "+["B","KiB","MiB","GiB","TiB"][i];
+}
+function button(label,action,cls,id){
+  const b=node("button",label,cls);
+  b.onclick=action;
+  if(id)b.id=id;
+  return b;
+}
+async function request(path){
+  const r=await fetch(path,{cache:"no-store"});
+  const result=await r.json();
+  if(!r.ok)throw Error(result.error||"Could not read the file.");
+  return result;
+}
+function options(control,entries,label){
+  const old=control.value;
+  control.replaceChildren(new Option(label,""));
+  for(const entry of [...new Set(entries)].sort((a,b)=>a.localeCompare(b))){
+    control.add(new Option(entry==="."?"Top level":entry==="*none"?"No extension":entry,entry));
+  }
+  control.value=old;
+  if(control.selectedIndex===-1)control.selectedIndex=0;
+}
+async function refresh(){
+  $("reloadFiles").disabled=true;
+  const previous=selected?.rel_path;
+  version++;
+  try{
+    data=await request("api/files");
+    options(folder,data.items.map(item=>item.top_dir),"All folders");
+    options(type,data.items.map(item=>item.ext||"*none"),"All types");
+    applyFilters(previous);
+  }catch(e){
+    selected=null;data={items:[]};filtered=[];page=0;rows();
+    detail.replaceChildren(node("h2","Folder unavailable"),node("p",e.message,"note"));
+  }finally{$("reloadFiles").disabled=false;}
+}
+function applyFilters(keep){
+  const query=search.value.trim().toLowerCase();
+  filtered=data.items.filter(x=>(!folder.value||x.top_dir===folder.value) &&
+    (!type.value||(x.ext||"*none")===type.value) && x.rel_path.toLowerCase().includes(query));
+  if(sort.value==="size")filtered.sort((a,b)=>b.size_bytes-a.size_bytes);
+  else if(sort.value!=="path")filtered.sort((a,b)=>a[sort.value].localeCompare(b[sort.value]));
+  const index=keep?filtered.findIndex(x=>x.rel_path===keep):-1;
+  page=index<0?0:Math.floor(index/chunk);
+  selected=index<0?null:filtered[index];
+  rows();
+  if(selected)preview(selected);else overview();
+}
+function rows(){
+  const start=page*chunk, end=Math.min(filtered.length,start+chunk);
+  list.replaceChildren();list.scrollTop=0;
+  $("total").textContent=fmt(filtered.length);
+  $("prev").disabled=!page;$("next").disabled=end>=filtered.length;
+  $("page").textContent=(end?fmt(start+1)+"–"+fmt(end):"0")+" of "+fmt(filtered.length);
+  if(!end)list.append(node("div","No matching files","empty"));
+  for(let i=start;i<end;i++){
+    const item=filtered[i];
+    const row=button(undefined,()=>preview(item),"row");
+    row.dataset.rawIdx=i;row.title=item.rel_path;
+    row.setAttribute("aria-current",String(selected===item));
+    const label=node("span",undefined,"ellipsis");
+    label.append(node("strong",item.name,"ellipsis"));
+    const path=item.rel_path.slice(0,-item.name.length);
+    if(path||item.incomplete)label.append(node("small",item.incomplete?"Incomplete":path,"ellipsis"));
+    row.append(node("span",(item.ext.slice(1)||"File").slice(0,5),"badge"),label,node("small",bytes(item.size_bytes),"size"));
+    list.append(row);
+  }
+}
+function reset(){
+  folder.value=type.value=search.value="";
+  applyFilters();
+}
+function clearPreview(){
+  version++;
+  detail.querySelectorAll("video,audio").forEach(m=>{m.pause();m.removeAttribute("src");m.load();});
+  detail.replaceChildren();detail.scrollTop=0;
+  for(const row of list.children)if(row.dataset.rawIdx)row.setAttribute("aria-current",String(filtered[row.dataset.rawIdx]===selected));
+}
+function overview(){
+  selected=null;
+  clearPreview();
+  const narrowed=folder.value||type.value||search.value;
+  const top=node("div",undefined,"line");
+  top.append(node("span",narrowed?"Search results":"Attached folder","label"));
+  if(narrowed)top.append(button("Clear filters",reset,null,"reset"));
+  const archives=filtered.filter(x=>x.ext===".rpf");
+  const sum=filtered.reduce((n,x)=>n+x.size_bytes,0);
+  detail.append(top,node("h2",narrowed?"Matching files":"Game files"),node("div",data.root,"path"));
+  const stats=node("div",undefined,"stats");
+  for(const [label,value] of [["Files",fmt(filtered.length)],["Archives",fmt(archives.length)],["On disk",bytes(sum)]]){
+    const block=node("div");block.append(node("span",label,"label"),node("b",value));stats.append(block);
+  }
+  detail.append(stats);
+  if(data.skipped)detail.append(node("p",fmt(data.skipped)+" items could not be read. Check access and refresh.","note"));
+  if(!filtered.length){
+    detail.append(node("p",narrowed?"Try a shorter search or clear the filters.":"Check the attached folder and refresh.","note"));
+    return;
+  }
+  detail.append(node("p","Select a file to see its details. Preview text, images and media stored directly in the folder. RPF files show their public header fields.","note"));
+  const largest=[...filtered].sort((a,b)=>b.size_bytes-a.size_bytes).slice(0,8);
+  detail.append(node("h3","Largest files"));
+  const grid=node("div",undefined,"tiles");
+  for(const item of largest){
+    const b=button(undefined,()=>{
+      page=Math.floor(filtered.indexOf(item)/chunk);rows();preview(item);
+      list.querySelector('[aria-current=true]')?.scrollIntoView({block:"nearest"});
+    },"tile");
+    b.title=item.rel_path;
+    const bar=node("div",undefined,"meter"), amount=node("i");
+    amount.style.width=(100*item.size_bytes/(largest[0].size_bytes||1))+"%";bar.append(amount);
+    b.append(node("strong",item.name,"ellipsis"),node("small",bytes(item.size_bytes)),bar);
+    grid.append(b);
+  }
+  detail.append(grid);
+}
+function headerFields(fields){
+  const table=node("table"),wrap=node("div",undefined,"table-wrap");
+  const head=table.createTHead().insertRow();
+  for(const key of ["Offset","Field","Value","Hex","ASCII"])head.append(node("th",key));
+  const body=table.createTBody();
+  for(const f of fields){
+    const row=body.insertRow();
+    for(const key of [f.offset,f.label,fmt(f.value),f.hex,f.ascii])row.insertCell().textContent=key;
+  }
+  wrap.append(table);
+  detail.append(node("h3","RPF9 header"),wrap);
+}
+async function preview(item){
+  selected=item;clearPreview();
+  const ticket=version, param="?"+new URLSearchParams({path:item.rel_path});
+  const top=node("div",undefined,"line");
+  top.append(button("←  Overview",overview,null,"back"),node("span",bytes(item.size_bytes),"label"));
+  const wait=node("p","Reading details…","note");
+  detail.append(top,node("h2",item.name),node("div",item.rel_path,"path"),wait);
+  try{
+    const info=await request("api/files/inspect"+param);
+    if(ticket!==version)return;
+    wait.remove();
+    if(info.fields)headerFields(info.fields);
+    if(info.media){
+      const media=node(info.media==="image"?"img":info.media);
+      if(info.media==="image")media.alt=item.name;
+      else{media.controls=true;media.preload="metadata";media.muted=true;}
+      media.onerror=()=>{if(ticket===version)media.replaceWith(node("p","This file could not be displayed by macOS.","note"));};
+      media.src="api/files/media"+param;detail.append(media);
+    }
+    if(info.note)detail.append(node("p",info.note,"note"));
+    if(info.text!==undefined)detail.append(node("pre",info.text||"Empty file"));
+    const metadata=node("dl");
+    const facts=[["Location",data.root+"/"+item.rel_path],["Size",fmt(info.size)+" bytes"],["Modified",new Date(info.modified*1000).toLocaleString()]];
+    if(info.width)facts.push(["Dimensions",fmt(info.width)+" × "+fmt(info.height)]);
+    if(info.encoding)facts.push(["Text encoding",info.encoding.toUpperCase()]);
+    for(const [k,v] of facts)metadata.append(node("dt",k),node("dd",v));
+    detail.append(node("h3","File details"),metadata);
+  }catch(e){if(ticket===version)wait.textContent=e.message;}
+}
+$("reloadFiles").onclick=refresh;
+$("prev").onclick=()=>{page--;rows();overview();};
+$("next").onclick=()=>{page++;rows();overview();};
+sort.onchange=()=>applyFilters(selected?.rel_path);
+folder.onchange=type.onchange=search.oninput=()=>applyFilters();
+window.__rpf9FocusSearch=()=>{search.focus();search.select();};
+document.addEventListener("keydown",e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="f"){e.preventDefault();window.__rpf9FocusSearch();}
+  if(e.key==="Escape"&&selected)overview();
+});
+list.onkeydown=e=>{
+  if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;
+  const index=Number(e.target.dataset.rawIdx)+(e.key==="ArrowUp"?-1:1);
+  if(!filtered[index])return;
+  e.preventDefault();
+  if(page!==Math.floor(index/chunk)){page=Math.floor(index/chunk);rows();}
+  list.querySelector('[data-raw-idx="'+index+'"]').focus();preview(filtered[index]);
+};
+refresh();
+</script>
+</body>
+</html>
