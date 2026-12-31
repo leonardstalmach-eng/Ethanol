@@ -5,15 +5,17 @@ import AppKit
 /// Cancel on any app switch. Never compete with a player switching away.
 final class OnlinePresentation {
     private let session: String?
+    private let storyFolder: URL
     private var deadline: TimeInterval?
     private var cancelled = false
     private var checking = false
     private var resign: NSObjectProtocol?
 
-    init?(session: String? = nil) {
+    init?(session: String? = nil, storyFolder: URL = Places.logs) {
         guard NSApp.isActive else { return nil }
         if let session, UUID(uuidString: session) == nil { return nil }
         self.session = session
+        self.storyFolder = storyFolder
         resign = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
             object: NSApp, queue: .main) { [weak self] _ in self?.cancelled = true }
     }
@@ -56,7 +58,7 @@ final class OnlinePresentation {
 
     func poll(log: URL) {
         guard ready, !checking, FileManager.default.fileExists(atPath: log.path) else { return }
-        guard session.map({ Self.matches(log, session: $0) }) ?? Self.matchesStory(log, folder: Places.logs) else { return }
+        guard session.map({ Self.matches(log, session: $0) }) ?? Self.matchesStory(log, folder: storyFolder) else { return }
         // Client verification and the page host start before the renderer does.
         if deadline == nil { deadline = ProcessInfo.processInfo.systemUptime + 20 }
         checking = true

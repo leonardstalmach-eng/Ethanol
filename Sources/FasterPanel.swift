@@ -9,6 +9,7 @@ final class FasterController: ObservableObject {
     @Published private(set) var working = false
     @Published private(set) var message = ""
     private var installer: Process?
+    weak var onlineWindow: NSWindow?
     @Published private(set) var rows: [FasterServer]?
     @Published private(set) var loading = false
     @Published private(set) var directoryError: String?
@@ -105,7 +106,8 @@ final class FasterController: ObservableObject {
     }
 
     func play(server: FasterServer? = nil) {
-        guard let window = NSApp.keyWindow, let app = NSApp.delegate as? AppDelegate, canProceed(app) else { return }
+        guard let window = onlineWindow, window.isVisible, window.attachedSheet == nil,
+              let app = NSApp.delegate as? AppDelegate, canProceed(app) else { return }
         guard ready else { app.openSetup(); return }
         guard installed else { message = "Download FasterMP first."; return }
         if let server {
@@ -120,19 +122,29 @@ final class FasterController: ObservableObject {
 
         Joining shares your IP address, player name and public identity key with the server. FasterMP can download and run server scripts. Continue only if you trust the server.
 
-        FasterMP timed out before joining on the test M5. If it starts, use F8 or Fn + F8 for the in-game browser.
+        FasterMP uses a separate Online profile. If the multiplayer host fails to start, Ethanol closes that session. At the account picker, press Enter or A for Player. F8 opens the in-game browser.
         """
         alert.addButton(withTitle: server == nil ? "Start FasterMP" : "Join server")
         alert.addButton(withTitle: "Cancel")
+        // The confirmation is opt-in per launch. Never reuse this for Story,
+        // new player setup, or a reconnect without a selected destination.
+        let player = NSButton(checkboxWithTitle: "Select Player once at startup", target: nil, action: nil)
+        if server?.mode == "free" {
+            player.state = .off
+            player.toolTip = "Sends one A press at the account picker. Leave off if you prefer to press Enter yourself."
+            player.sizeToFit()
+            alert.accessoryView = player
+        }
         alert.beginSheetModal(for: window) { [weak self, weak window] answer in
-            guard answer == .alertFirstButtonReturn, let self, let window, window.isVisible,
+            guard answer == .alertFirstButtonReturn, let self, let window, self.onlineWindow === window, window.isVisible,
                   let app = NSApp.delegate as? AppDelegate, self.canProceed(app) else { return }
             guard self.ready else { app.openSetup(); return }
             guard self.installed else { self.message = "Download FasterMP first."; return }
             if let server {
                 guard self.selected == server, self.rows?.contains(server) == true else { return }
             }
-            app.game.start([], faster: true, fasterTarget: server?.target)
+            app.game.start([], faster: true, fasterTarget: server?.target,
+                           selectPlayer: server?.mode == "free" && player.state == .on)
             app.window.makeKeyAndOrderFront(nil)
             window.close()
         }
@@ -149,7 +161,7 @@ struct FasterPanel: View {
             HStack(alignment: .bottom) {
                 DotText(text: "FASTERMP", pitch: 5)
                 Spacer()
-                Caption(text: "Host timed out on M5", strength: 0.9)
+                Caption(text: "Online profile", strength: 0.9)
             }
             if model.rows != nil {
                 FasterBrowser(model: model)
@@ -159,7 +171,7 @@ struct FasterPanel: View {
                     Text("Choose where to play")
                         .font(.system(size: 24, weight: .semibold)).tracking(-0.4)
                         .accessibilityAddTraits(.isHeader)
-                    Text("You can browse servers here. On the test M5,\nFasterMP timed out before joining.")
+                    Text("Select a server and choose Join.\nYour Story saves stay separate.")
                         .font(.system(size: 14)).lineSpacing(3)
                         .foregroundStyle(look.ink.opacity(0.78))
                     Button { model.browse() } label: {

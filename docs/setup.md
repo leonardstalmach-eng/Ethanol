@@ -1,27 +1,38 @@
 # Set up Ethanol Integrated
 
-**v2.4.3 preview · Apple silicon Mac · macOS 14 or later**
+**v2.4.4 preview · Apple silicon Mac · macOS 14 or later**
 
 | I want to… | Start here | Bring |
 |---|---|---|
 | Look inside my game folder | [Files](#browse-files-offline) | A folder containing at least one readable, nonempty `.rpf` file |
 | Start the game | [Story](#set-up-story) | Complete game folder, Scarlett executable, Rosetta 2 and Game Porting Toolkit 3.0 |
+| Switch missions or watch a scene | [Missions](#switch-missions-and-cutscenes) | Story setup and a free-roam save |
 | Browse and try VI:MP | [Online](#add-vimp) | Story requirements and an optional download of about 32 MB |
 | Check FasterMP listings | [FasterMP](#try-fastermp) | Internet access for the directory. Launch tests also require Story setup and a separate 21 MB download. |
 
 Intel Macs are unsupported. The app targets macOS 14 and later. Individual runtime components may have additional requirements. Keep your older app and back up your saves before testing.
 
-## Updating from 2.4.2
+## Updating an older Integrated build
 
-Resume any suspended Story session, save in game, then quit the game and Ethanol. Keep your older app in a separate folder. Open the complete 2.4.3 app so the launcher and engine match. It uses the same Integrated settings and runtime location. Avoid running two copies at once.
+Resume any suspended Story session, save in game, then quit the game and Ethanol. Keep your older app in a separate folder. Open the complete 2.4.4 app so the launcher and engine match. It uses the same Integrated settings and runtime location. Avoid running two copies at once.
 
 ## Install the app
 
-1. Download [Ethanol-Mac.zip](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.3/Ethanol-Mac.zip). For an integrity check, save **SHA256SUMS.txt** from the [same release](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.3) alongside it. In Terminal, run `grep "  Ethanol-Mac.zip$" SHA256SUMS.txt | shasum -a 256 -c -` in that folder and look for `Ethanol-Mac.zip: OK`. Stop if it fails.
+1. Download [Ethanol-Mac.zip](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.4/Ethanol-Mac.zip). For an integrity check, save **SHA256SUMS.txt** from the [same release](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.4) alongside it. In Terminal, run `grep "  Ethanol-Mac.zip$" SHA256SUMS.txt | shasum -a 256 -c -` in that folder and look for `Ethanol-Mac.zip: OK`. Stop if it fails.
 2. Double-click the ZIP in Finder. Keep **Ethanol Integrated.app** intact and open it. This preview is ad hoc signed and unnotarized. See [review notes](review.md) if macOS blocks it.
 3. Pick **Files**, **Story** or **Online**. Setup skips completed steps. Click a step to review it or use **Finish later**. Return through **File → Setup…** (⌘,) when the game is closed.
 
 The ZIP includes Python and the engine. All selections are local to this edition. To get instructions specific to the current tab, click **Copy AI prompt**. Check your clipboard before sharing it with an assistant.
+
+## If macOS says “Ethanol Integrated” Not Opened
+
+The preview is ad hoc signed and has no Apple notarization. A message that Apple **could not verify** the app is a first-open warning. It does not establish that the app is safe or harmful.
+
+1. Click **Done**. Confirm that the download came from the [official Ethanol releases](https://github.com/leonardstalmach-eng/Ethanol/releases). Download the corresponding **SHA256SUMS.txt** and compare the entire ZIP digest. For a ZIP saved in Downloads, run `shasum -a 256 ~/Downloads/Ethanol-Mac.zip` in Terminal.
+2. **Stop** if the checksum differs, the source is uncertain, or macOS reports damage or detected malware. Matching the checksum only verifies that you have the published file.
+3. If you have reviewed and trust the app and want to proceed, try opening it once, then go to **System Settings → Privacy & Security**. Find the entry for **Ethanol Integrated**, choose **Open Anyway**, and confirm for this app. A managed Mac may restrict this option. Leave Gatekeeper enabled.
+
+See [Apple’s guide to safely opening apps](https://support.apple.com/en-us/102445).
 
 ## Browse files offline
 
@@ -57,11 +68,24 @@ Allow **at least 3 GiB free** for installation plus room for the Apple image, ga
 | ⌘3 | Open Online |
 | ⌘4 | Toggle the FPS counter while the launcher has focus |
 | ⌘5 | Open FasterMP |
+| ⌘7 | Open Missions or switch an active replay |
 | ⇧⌘R | Suspend or resume Story when available |
 
 In Story, use the launcher or Dock menu to suspend and resume. Wait for **Held in memory** before resuming. If the graphics queues are busy and Ethanol cancels a pause, wait for the scene to settle and try again. Quick Resume is unavailable in Online.
 
 Save before using **Hold to Quit**. Suspension keeps the process alive and cannot replace a save. Allow a session to close before changing Setup or starting another one.
+
+## Switch missions and cutscenes
+
+1. Set up Story and make a free-roam save. Back it up. Quit Story before opening a replay. **Fresh prologue** starts a separate opening with no Story progress and has no live switching.
+2. Open **Missions** in the launcher or Game Files, or press **⌘7** in Ethanol. Search for `tested scene` to try **Gone Fishing → 02 Intro cutscene** or **Company Cars → 04 Start chase**. At the valet stand, wait for the race intro. **Scene cues only** narrows the catalog to likely cutscenes.
+3. Choose **Play checkpoint** for that point or **Play from start** for the first available checkpoint. Select your player if prompted. If the launcher asks for movement, move briefly in free roam.
+4. Once the checkpoint is active, click **Switch** in the launcher, use **⌘7** in Ethanol, or use **Switch mission…** in the Dock menu. The in-game shortcut is **F9** (try **Fn + F9** on a Mac keyboard). Choose **Switch checkpoint** to replace the current replay, **Replay checkpoint** to repeat it, or **Back to game** to cancel.
+5. Turn on **Choose next after scene** to reopen the picker when the camera returns to gameplay. Keep the game or Ethanol in front. You can also switch manually. This detection is experimental. The game may continue running behind the picker.
+
+**What switching does.** Ethanol reloads a copy of the base save in the same game process. Current replay progress is discarded. Loading screens are normal. Let each switch finish before starting another. The picker offers 113 missions and 1,490 checkpoint entries. Its 139 scene cues are hints. Some points start in gameplay, need movement or depend on progress. Individual cinematics are not always independently accessible. If a replay fails, try a different checkpoint or a fresh Missions session.
+
+**Where did Suspend go?** Quick Resume is available during regular **Play Story** gameplay. Use **Suspend** in the launcher, **Suspend Story** in the Dock menu, or **⇧⌘R** in Ethanol. Replay sessions, Fresh prologue and Online have no Quick Resume control.
 
 ## Add VI:MP
 

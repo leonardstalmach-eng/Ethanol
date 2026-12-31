@@ -1,5 +1,16 @@
 # Ethanol performance on the M5
 
+## Switching missions in 2.4.4
+
+An isolated M5 test using the release replay plug-ins and compatibility setting completed two switches without restarting the game. These are elapsed times from the plug-in receiving a request to the game confirming the checkpoint. They exclude the initial game launch. A scene can take longer to appear.
+
+| From | To | Seconds |
+|---|---|---:|
+| Company Cars 04 | Gone Fishing 02 | 58.9 |
+| Gone Fishing 02 | Company Cars 04 | 67.4 |
+
+This was one round trip with scripted controller input for player selection and movement. A separate launcher test reopened the picker after the Company Cars scene. Earlier trials had two load crashes and one wait at an idle character. The preview waits for stable gameplay and uses the engine’s compatibility setting for thread-local storage in replay. These results cover two checkpoints. Other saves, missions or hardware can behave differently. If the character is idle in free roam, move briefly.
+
 ## Story Quick Resume
 
 On an Apple M5, a companion build with the 2.4.3 renderer and the same launcher suspension code resumed **five times in one live Story session**. We used a copy of a save in the city, a 1280 × 720 window, 67% render scale, frame generation off and default traffic and pedestrian density. The release app uses the Integrated preview identity and release labels.

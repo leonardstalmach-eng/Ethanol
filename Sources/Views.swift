@@ -360,7 +360,13 @@ struct Main: View {
             TextButton(title: "Online", help: "Choose VI:MP or FasterMP (⌘3)") {
                 (NSApp.delegate as? AppDelegate)?.openOnline()
             }
-            TextButton(title: "Game files", help: Portable.enabled ? "Browse game files (⌘2)" : "Browse archives, play source media and inspect game code (⌘2)") {
+            if Portable.enabled {
+                TextButton(title: game.liveReplay == nil ? "Missions" : "Switch", help: "Choose another mission or cutscene (⌘7 in Ethanol or F9 in the game)") {
+                    panel.open = false
+                    (NSApp.delegate as? AppDelegate)?.openMissions()
+                }.disabled(game.busy && game.liveReplay == nil)
+            }
+            TextButton(title: "Game files", help: Portable.enabled ? "Browse archives and launch missions (⌘2)" : "Browse archives, play source media and inspect game code (⌘2)") {
                 (NSApp.delegate as? AppDelegate)?.openFiles()
             }
             if Portable.enabled {
@@ -368,7 +374,7 @@ struct Main: View {
             } else {
             TextButton(title: "Logs", help: "Show the log files in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Places.logs]) }
             }
-            TextButton(title: "Settings", help: "Open the game's settings file") { NSWorkspace.shared.open(Places.settings) }
+            TextButton(title: "Settings", help: "Open the game's settings file") { NSWorkspace.shared.open(Places.settings) }.disabled(game.busy && game.openingRun)
             TextButton(title: look.white ? "Black" : "White", help: "Swap black and white") { choices.white.toggle() }
         }
         .padding(.leading, 18).padding(.trailing, 16).frame(height: 48)
@@ -376,7 +382,9 @@ struct Main: View {
 
     private var captions: some View {
         HStack(spacing: 24) {
-            if storyRunning, let notice = game.resumeNotice, !notice.isEmpty {
+            if game.busy && game.openingRun, let notice = game.replayNotice, game.shaderStatus == nil, game.phase != .stopping {
+                Caption(text: notice, strength: 1)
+            } else if storyRunning, let notice = game.resumeNotice, !notice.isEmpty {
                 Caption(text: storyPaused ? "Story · Held in memory" : "Quick Resume", strength: 1)
                     .fixedSize()
                 Text(verbatim: notice)
@@ -397,10 +405,10 @@ struct Main: View {
         if let shaders = game.shaderStatus { return shaders.heading }
         switch game.phase {
         case .ready: return game.needsSetup ? "GTA VI  ·  Setup required" : "GTA VI  ·  Ready"
-        case .starting: return game.fasterRun ? "Starting FasterMP" : "Starting"
+        case .starting: return game.openingRun ? "Starting prologue" : game.fasterRun ? "Starting FasterMP" : "Starting"
         case .stopping: return "Closing"
         case .running where game.fps == nil && storyRunning: return "Story · Waiting for a fresh frame reading"
-        case .running: return game.fasterRun ? game.fasterStatus : "Frames per second"
+        case .running: return game.openingRun ? "Prologue · Separate saves" : game.fasterRun ? game.fasterStatus : "Frames per second"
         case .failed(let why): return why
         }
     }
@@ -494,10 +502,19 @@ struct Main: View {
 
     @ViewBuilder private var bottom: some View {
         switch game.phase {
-        case .ready: PlayButton(title: game.needsSetup ? "SETUP" : "PLAY", keys: !panel.open, action: play)
+        case .ready: PlayButton(title: game.needsSetup ? "SETUP" : "PLAY STORY", keys: !panel.open, action: play)
+        case .failed where game.openingRun && !game.needsSetup:
+            PlayButton(title: "MISSIONS", keys: !panel.open) {
+                (NSApp.delegate as? AppDelegate)?.openMissions()
+            }
+        case .failed where game.fasterRun && !game.needsSetup:
+            PlayButton(title: "FASTERMP", keys: !panel.open) {
+                panel.open = false
+                (NSApp.delegate as? AppDelegate)?.openFaster()
+            }
         case .failed:
             PlayButton(title: game.needsSetup ? "SETUP" : "TRY AGAIN", keys: !panel.open, action: play)
-        case .running where !game.communityRun:
+        case .running where !game.communityRun && !game.openingRun:
             HStack(spacing: 12) {
                 quickResume
                 HoldButton(title: "HOLD TO QUIT", done: game.stop)

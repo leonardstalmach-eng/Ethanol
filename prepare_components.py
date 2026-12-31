@@ -7,7 +7,7 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = 'v2.4.3'
+VERSION = 'v2.4.4'
 URL = f'https://github.com/leonardstalmach-eng/Ethanol/releases/download/{VERSION}/Ethanol-Mac.zip'
 PREFIX = 'Ethanol Integrated.app/Contents/Resources/Engine/'
 
@@ -22,7 +22,7 @@ def materialize(destination, scratch):
         package = os.environ.get('ETHANOL_MAC_ZIP')
         if not package:
             package = scratch / 'Ethanol-Mac.zip'
-            print('Fetching verified runtime components from the 2.4.3 release', flush=True)
+            print('Fetching verified runtime components from the 2.4.4 release', flush=True)
             subprocess.run(['/usr/bin/curl', '--disable', '--proto', '=https', '--proto-redir', '=https',
                             '--fail', '--location', '--silent', '--show-error', '--max-time', '300',
                             '--max-filesize', '180000000', '-o', str(package), URL], check=True)

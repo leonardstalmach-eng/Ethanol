@@ -1,6 +1,6 @@
 # How Ethanol Integrated works
 
-**v2.4.3 preview** combines an Apple silicon Swift launcher with an in-bundle engine, a Python viewer and optional multiplayer clients. See [Setup](setup.md) for user instructions, [Build](build.md) for source builds and [Review](review.md) for permissions and network activity.
+**v2.4.4 preview** combines an Apple silicon Swift launcher with an in-bundle engine, a Python viewer and optional multiplayer clients. See [Setup](setup.md) for user instructions, [Build](build.md) for source builds and [Review](review.md) for permissions and network activity.
 
 ## App and setup
 
@@ -44,6 +44,12 @@ The server checks the loopback host and session prefix. Inventory skips hidden e
 
 RPF9 inspection reads a 64-byte header. The viewer leaves archive contents packed. Text previews stop at 512 KiB, image files at 32 MiB, and playback depends on WebKit codec support.
 
+## Live mission replay
+
+[ReplayPicker](../Sources/ReplayPicker.swift) searches a local checkpoint catalog. [opening.py](../opening.py) creates a private run under `~/Library/Application Support/Ethanol Integrated/Prologue/Runs/`, copying the Story saves for a replay and isolating writes. Fresh prologue only seeds player preferences. The separate prefix and cache are reused. The two replay plug-ins are staged only for catalog launches.
+
+[ReplayMonitor](../Sources/ReplayMonitor.swift) follows the run’s log from its current byte offset. A switch writes one local request with an identifier and two catalog keys. The [modified Dear Diary plug-in](../HelperSource/replay/README.md) validates the pair and queues a reload. It waits for stable gameplay with no active mission before asking the replay system to start the selection. Ethanol waits for a matching request and checkpoint confirmation. Old confirmations cannot finish the new switch. The camera observer reports sustained camera changes and the F9 command. No network service is required for the switch.
+
 ## Multiplayer routing
 
 Both directory requests use ephemeral HTTPS sessions, a 1 MiB response limit and disabled redirects. Server listings supply metadata. Installer URLs and file hashes are fixed in the client.
@@ -69,6 +75,8 @@ All paths below are relative to the current user’s home folder. **Support** me
 | Path | Contents |
 |---|---|
 | `Support/Library/Runtime-3` | Wine and Story’s `free-prefix` |
+| `Support/Prologue` | Replay prefix, shader cache and separate run directories containing local saves, replay logs and checkpoint images |
+| `Logs/Prologue` | Opening and replay launcher and renderer logs |
 | `Support/Library/Story` | Story state, settings and optional menu files |
 | `Support/VI-MP` | VI:MP clients, `free-prefix`, shader cache and optional `recent-servers.json` |
 | `Support/VI-MP/Sessions/<id>` | Per-launch VI:MP data, modules and diagnostics |

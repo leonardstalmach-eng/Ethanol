@@ -185,9 +185,47 @@ final class Game: ObservableObject {
     @Published private(set) var heat = ProcessInfo.processInfo.thermalState
     @Published private(set) var clock = Date()
 
+    private(set) var openingRun = false
+    private var replay: ReplayMonitor?
+    var liveReplay: ReplayMonitor? {
+        guard openingRun, !communityRun, phase == .running, process?.isRunning == true,
+              let current = replay, current.available, Self.multiplayerActive(Self.openingRoot) else { return nil }
+        return current
+    }
+    func switchTo(_ selection: String, from source: ReplayMonitor) -> Bool {
+        guard liveReplay === source else { return false }
+        let sent = source.request(selection)
+        replayNotice = source.notice
+        return sent
+    }
+    private var pickerScheduled = false
+    @Published private(set) var replayNotice: String?
+    static var hasReplaySave: Bool {
+        let saves = Portable.root.appendingPathComponent("Story/data/7952987A/saves")
+        let walker = FileManager.default.enumerator(at: saves, includingPropertiesForKeys: [.fileSizeKey])
+        while let f = walker?.nextObject() as? URL {
+            if f.lastPathComponent == "0", f.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent.hasPrefix("SARC"),
+               let bytes = try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize, bytes > 0 { return true }
+        }
+        return false
+    }
     private(set) var communityRun = false
+    static var openingRoot: URL { Portable.support.appendingPathComponent("Prologue") }
+    static var openingLogs: URL { Portable.logs.appendingPathComponent("Prologue") }
     private(set) var fasterRun = false
     private var fasterHost: URL?
+    private var fasterWaitStarted: Date?
+    private var fasterHostReady = false
+    private var failedHost = false
+
+    // Only the launcher-owned, isolated FasterMP process may be stopped here.
+    // Wait for the title or a rendered frame before starting the deadline.
+    enum FasterBoot: Equatable { case waiting, installed, failed }
+    static func fasterBoot(_ text: String, elapsed: TimeInterval) -> FasterBoot {
+        if text.contains("host: not installed") { return .failed }
+        if text.contains("host: installed") || text.contains("existing mod API v4 runner") { return .installed }
+        return elapsed >= 15 ? .failed : .waiting
+    }
     @Published private(set) var fasterStatus = ""
     static func fasterState(_ text: String) -> String {
         if text.contains("host: not installed") { return "FasterMP unavailable" }
@@ -196,7 +234,7 @@ final class Game: ObservableObject {
         return "Starting FasterMP"
     }
     private var output: URL {
-        communityRun ? Portable.logs.appendingPathComponent(fasterRun ? "faster.log" : "multiplayer.log") : Places.output
+        openingRun ? Self.openingLogs.appendingPathComponent("opening.log") : communityRun ? Portable.logs.appendingPathComponent(fasterRun ? "faster.log" : "multiplayer.log") : Places.output
     }
     private var process: Process?
     private var presentation: OnlinePresentation?
@@ -282,7 +320,9 @@ final class Game: ObservableObject {
     // MARK: start
 
     /// `key` names the settings, so the speed of this run can be shown next to them later.
-    func start(_ options: [String], key: String = "", community: OnlineLaunch? = nil, faster: Bool = false, fasterTarget: String? = nil) {
+    func start(_ options: [String], key: String = "", community: OnlineLaunch? = nil, faster: Bool = false, fasterTarget: String? = nil, selectPlayer: Bool = false, opening: Bool = false, checkpoint: String? = nil) {
+        guard checkpoint == nil || opening else { return }
+        guard !opening || (Portable.enabled && !faster && community == nil) else { return }
         guard !busy else { return }
         if Portable.enabled {
             guard !faster || (community == nil && Portable.fasterFiles) else {
@@ -293,25 +333,33 @@ final class Game: ObservableObject {
                 (NSApp.delegate as? AppDelegate)?.openSetup()
                 return
             }
-            do { try Portable.prepareEngine(storyMenu: community == nil && !faster && options.contains("--menu")) }
+            do { try Portable.prepareEngine(storyMenu: !opening && community == nil && !faster && options.contains("--menu")) }
             catch { phase = .failed("Check the built-in engine and Story menu."); return }
         }
         if layerMissing { phase = .failed("Reinstall Ethanol to restore the built-in engine."); return }
         look()
         guard !busy else { return }
         let fm = FileManager.default
+        openingRun = opening
+        replay = checkpoint.flatMap { ReplayMonitor(selection: $0, root: Self.openingRoot) }
+        guard checkpoint == nil || replay != nil else { phase = .failed("Select a mission checkpoint."); return }
+        replayNotice = replay?.notice
         fasterRun = faster
         communityRun = community != nil || faster
         let fasterID = UUID().uuidString
         fasterHost = faster ? Portable.faster.appendingPathComponent("Sessions/\(fasterID)/mods/sixm-host.log") : nil
         fasterStatus = faster ? Self.fasterState("") : ""
         try? fm.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if !communityRun { try? fm.removeItem(at: Places.menuLink) }
+        if !communityRun && !opening { try? fm.removeItem(at: Places.menuLink) }
         // A file, not a pipe: the game must outlive this app.
         guard let out = ClientPrivacy.openLog(output) else { phase = .failed("The log folder can't be written to."); return }
         let p = Process()
         p.standardInput = FileHandle.nullDevice
-        if faster {
+        if opening {
+            guard let script = Bundle.main.url(forResource: "opening", withExtension: "py") else { phase = .failed("Reinstall Ethanol to restore the opening mission."); return }
+            p.executableURL = Portable.python
+            p.arguments = ["-IBu", script.path] + Portable.storyOptions(options.filter { $0 != "--menu" && $0 != "--mods" })
+        } else if faster {
             guard let script = Bundle.main.url(forResource: "faster", withExtension: "py"),
                   let app = NSApp.delegate as? AppDelegate else { phase = .failed("Reinstall Ethanol."); return }
             p.executableURL = Portable.python
@@ -326,6 +374,7 @@ final class Game: ObservableObject {
                 } catch { phase = .failed("Could not start FasterMP."); return }
                 p.standardInput = pipe
                 launchArgs.append("--join-stdin")
+                if selectPlayer && target.hasSuffix(" free") { launchArgs.append("--select-player") }
             }
             p.arguments = launchArgs
         } else if let join = community, let client = Bundle.main.url(forResource: "community", withExtension: "py") {
@@ -348,8 +397,12 @@ final class Game: ObservableObject {
         // Use the icon from the exact launching bundle, even after relocation.
         environment["ETHANOL_DOCK_ICON"] = Bundle.main.path(forResource: "AppIcon", ofType: "icns")
         environment["RUST_LOG"] = "info"
-        hold = communityRun ? nil : StoryHold()
+        hold = (communityRun || opening) ? nil : StoryHold()
         if let hold { environment["ETHANOL_STORY_HOLD"] = hold.request.path }
+        if let replay {
+            environment["ETHANOL_CHECKPOINT"] = replay.selection
+            environment["ETHANOL_REPLAY_ID"] = replay.id
+        }
         p.environment = environment
         p.currentDirectoryURL = Places.layer
         p.standardOutput = out
@@ -366,7 +419,7 @@ final class Game: ObservableObject {
         } else if faster {
             presentation = OnlinePresentation(session: fasterID)
         } else if !communityRun {
-            presentation = OnlinePresentation()
+            presentation = OnlinePresentation(storyFolder: opening ? Self.openingLogs : Places.logs)
         }
         runKey = key
         begin(.starting)
@@ -376,10 +429,13 @@ final class Game: ObservableObject {
     func look() {
         guard !busy, let pid = Self.gamePids().first else { return }
         foreignPid = pid
+        replay = nil
+        replayNotice = nil
         fasterRun = Self.multiplayerActive(Portable.faster)
         fasterHost = nil
         fasterStatus = fasterRun ? "FasterMP" : ""
         communityRun = fasterRun || Self.multiplayerActive(Portable.mp)
+        openingRun = !communityRun && Self.multiplayerActive(Self.openingRoot)
         tail = communityRun ? nil : newestLog().map(LogTail.init)
         begin(.starting)
         poll()
@@ -387,12 +443,15 @@ final class Game: ObservableObject {
 
     private func begin(_ p: Phase) {
         phase = p
+        failedHost = false
+        fasterHostReady = false
+        fasterWaitStarted = nil
         shaderStatus = nil
         latestReading = nil
         fps = nil; history = []; average = nil; p95ms = nil; stats = RunStats(); since = Date(); stopAsked = nil
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "The game runs from here")
-        let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.poll() }
-        t.tolerance = 0.5
+        let t = Timer(timeInterval: replay == nil ? 2 : 0.65, repeats: true) { [weak self] _ in self?.poll() }
+        t.tolerance = replay == nil ? 0.5 : 0.10
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -404,11 +463,40 @@ final class Game: ObservableObject {
             return
         }
         clock = Date()
-        if let source = fasterHost, let stream = try? FileHandle(forReadingFrom: source) {
-            defer { try? stream.close() }
-            let text = (try? stream.read(upToCount: 65536)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        if let replay, openingRun, process?.isRunning == true, !communityRun, phase != .stopping {
+            replay.poll()
+            if replayNotice != replay.notice { replayNotice = replay.notice }
+            if replay.wantsPicker && !pickerScheduled && liveReplay === replay {
+                pickerScheduled = true
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.pickerScheduled = false
+                    guard self.liveReplay === replay, replay.wantsPicker else { return }
+                    (NSApp.delegate as? AppDelegate)?.presentLivePicker(replay, automatic: true)
+                }
+            }
+        }
+        if fasterRun, communityRun, let source = fasterHost, process?.isRunning == true,
+           !fasterHostReady, phase != .stopping {
+            var text = ""
+            if let stream = try? FileHandle(forReadingFrom: source) {
+                defer { try? stream.close() }
+                text = (try? stream.read(upToCount: 65536)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+            }
+            if fasterWaitStarted == nil, text.contains("host: title verified") || latestReading != nil {
+                fasterWaitStarted = clock
+            }
+            let elapsed = fasterWaitStarted.map { clock.timeIntervalSince($0) } ?? 0
             let state = Self.fasterState(text)
             if state != fasterStatus { fasterStatus = state }
+            switch Self.fasterBoot(text, elapsed: elapsed) {
+            case .installed: fasterHostReady = true
+            case .waiting: break
+            case .failed:
+                failedHost = true
+                stop()
+                return
+            }
         }
         if let pid = foreignPid, kill(pid, 0) != 0 { ended(0); return }
         if tail == nil, let path = field("Renderer   : ") ?? field("Vodka Log  : ") { tail = LogTail(URL(fileURLWithPath: path)) }
@@ -464,7 +552,7 @@ final class Game: ObservableObject {
 
     private func stopProfile() {
         let runner = Portable.runtime.appendingPathComponent("free-wine/wswine.bundle/bin/wine").path
-        let prefix = (fasterRun ? Portable.faster : communityRun ? Portable.mp : Portable.runtime).appendingPathComponent("free-prefix").path
+        let prefix = (openingRun ? Self.openingRoot : fasterRun ? Portable.faster : communityRun ? Portable.mp : Portable.runtime).appendingPathComponent("free-prefix").path
         let p = Process()
         p.executableURL = URL(fileURLWithPath: runner).deletingLastPathComponent().appendingPathComponent("wineserver")
         p.arguments = ["-k"]
@@ -492,11 +580,17 @@ final class Game: ObservableObject {
         activity = nil; process = nil; foreignPid = nil; tail = nil; stopAsked = nil; since = nil
         if let s = stats.summary { last = s; if !runKey.isEmpty { played?(runKey, s) } }
         runKey = ""
-        phase = asked || code == 0 ? .ready : .failed(reason(code))
+        if fasterRun && failedHost {
+            phase = .failed("FasterMP failed to start. Story stays separate.")
+        } else {
+            phase = asked || code == 0 ? .ready : .failed(reason(code))
+        }
     }
 
     private func reason(_ code: Int32) -> String {
         let out = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
+        if openingRun, replay != nil { return "Replay stopped. Check your Story save or try another checkpoint." }
+        if openingRun { return "Opening mission stopped (code \(code)). Check the game and runtime in Setup." }
         if fasterRun && out.contains("failed verification") { return "Verify FasterMP in Online." }
         if fasterRun { return "FasterMP stopped (code \(code)). See Online for setup." }
         return ClientPrivacy.launchError(out, code: code, multiplayer: communityRun)
@@ -511,7 +605,7 @@ final class Game: ObservableObject {
     }
 
     private func logs() -> [URL] {
-        let all = (try? FileManager.default.contentsOfDirectory(at: Places.logs, includingPropertiesForKeys: nil)) ?? []
+        let all = (try? FileManager.default.contentsOfDirectory(at: openingRun ? Self.openingLogs : Places.logs, includingPropertiesForKeys: nil)) ?? []
         return all.filter { $0.lastPathComponent.hasPrefix("vodka_2") }.sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
     private func newestLog() -> URL? { logs().first }

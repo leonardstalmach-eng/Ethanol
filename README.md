@@ -1,18 +1,28 @@
 # Ethanol Integrated for Mac
 
-**v2.4.3 preview · Apple silicon · macOS 14 or later**
+**v2.4.4 preview · Apple silicon · macOS 14 or later**
 
-[**Download Ethanol-Mac.zip**](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.3/Ethanol-Mac.zip) · [Install and set up](docs/setup.md) · [Privacy and limitations](docs/review.md) · [M5 test results](docs/performance.md)
+[**Download Ethanol-Mac.zip**](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.4/Ethanol-Mac.zip) · [Install and set up](docs/setup.md) · [Privacy and limitations](docs/review.md) · [M5 test results](docs/performance.md)
 
 Ethanol brings the GTA VI launcher, engine, file viewer and community server browsers into one Mac app. **The engine is built in.** To play, bring your own complete game folder, Scarlett executable and Apple Game Porting Toolkit 3.0 disk image. You can browse local files offline with just a folder of archives.
+
+**“Ethanol Integrated” Not Opened?** The preview is ad hoc signed and unnotarized. [Check the ZIP and review Apple’s first-open steps](docs/setup.md#if-macos-says-ethanol-integrated-not-opened) before launching.
+
+## Live replay in 2.4.4
+
+Open **Missions** (⌘7), search for `tested scene` and choose **Play checkpoint**. After the checkpoint loads, use **Switch**, **⌘7** in Ethanol or **F9** in the game to change missions without relaunching. **Choose next after scene** brings the picker back when the camera returns to gameplay.
+
+Replay needs a local free-roam Story save. It copies your saves and keeps writes separate. Switching discards current replay progress and loads the next point in the running game. Allow time for loading screens. The 113 missions and 1,490 checkpoint entries include 139 scene cues. Some cues require gameplay, and individual checkpoints can fail or crash. [Read the controls and limits](docs/setup.md#switch-missions-and-cutscenes).
+
+Replay is based on [Dear Diary by githmagl](https://github.com/githmagl/dear-diary). [Changes and source](HelperSource/replay/README.md) · [Credits and license terms](Replay/NOTICE.md)
 
 ![Ethanol Integrated launcher with Story suspended](docs/images/paused.png)
 
 *Story stays in memory while suspended. Save in game before quitting. The preset’s FPS label comes from earlier tests.*
 
-## Quick Resume in 2.4.3
+## Quick Resume in Story
 
-This update fixes a Story crash after suspension. Ethanol now waits for the GPU to finish its work before pausing. To update from 2.4.2, resume any held session, save in game and quit the game and launcher before opening the new app.
+2.4.4 keeps the Story resume fix introduced in 2.4.3. Ethanol now waits for the GPU to finish its work before pausing. Before updating, resume any held session, save in game and quit the game and launcher before opening the new app.
 
 In Story, choose **Suspend Story** and **Resume Story** from the launcher or Dock menu. You can also press **⇧⌘R** with Ethanol in front. The session stays in RAM. Quitting the game or restarting your Mac ends the session. Quick Resume is unavailable in Online.
 

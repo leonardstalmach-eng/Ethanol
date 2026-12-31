@@ -1,13 +1,13 @@
 # Before you open Ethanol Integrated
 
-**v2.4.3 is an experimental Apple silicon Mac preview.** The app targets macOS 14 or later. A compatible runtime and game are required for play. No Intel Mac or Windows build is included.
+**v2.4.4 is an experimental Apple silicon Mac preview.** The app targets macOS 14 or later. A compatible runtime and game are required for play. No Intel Mac or Windows build is included.
 
 ## What you are installing
 
-The [release ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.3) contains one app with the native launcher, file viewer, [Python runtime](python-runtime.md), setup and multiplayer helpers, and a modified rebuild of VODKA 0.9.0. The game, Scarlett executable, saves, player profiles, Apple toolkit, Wine installation and multiplayer clients are separate. The package grants no game entitlement, account or access to official Rockstar services.
+The [release ZIP](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.4) contains one app with the native launcher, file viewer, [Python runtime](python-runtime.md), setup and multiplayer helpers, and a modified rebuild of VODKA 0.9.0. The game, Scarlett executable, saves, player profiles, Apple toolkit, Wine installation and multiplayer clients are separate. The package grants no game entitlement, account or access to official Rockstar services.
 
 - **Check the download.** Compare it with the release checksum as described in [Setup](setup.md#install-the-app). The app is ad hoc signed and unnotarized. A matching digest confirms the file matches the published digest. An ad hoc signature checks bundle integrity. Neither establishes the publisher’s identity or guarantees safety.
-- **If macOS blocks launch**, keep system protections enabled. Review the system message and [Apple’s guidance](https://support.apple.com/en-us/102445). You can inspect the code and [build from source](build.md).
+- **If macOS blocks launch**, follow the [first-open checklist](setup.md#if-macos-says-ethanol-integrated-not-opened), keep system protections enabled. Review the system message and [Apple’s guidance](https://support.apple.com/en-us/102445). You can inspect the code and [build from source](build.md).
 - **Use trusted inputs.** Only use game files and services you have permission to use. Check the terms for your game, platform, toolkit, mods and server. Handle sign-in, licenses and approvals yourself.
 - **Back up saves first.** A crash or interrupted setup can cause lost progress. Separate Wine profiles keep state apart, but code still runs under your Mac account. Treat clients, server content and game executables as software with access to that account.
 
@@ -37,6 +37,8 @@ Remote services can receive your IP address and other connection metadata. The t
 Ethanol excludes the Story menu from both multiplayer paths. Each client still loads its required modules. Servers may require a particular version, additional content or an approved graphics driver, and may refuse connections. Respect server rules and refusals. Ethanol offers no account or ban protection.
 
 ## Local data
+
+Missions copies saves into a local replay directory and runs two offline plug-ins. These runs, their logs and the replay cache can persist and use disk space. Treat them as private. Keep backups. Switching replaces your current replay. Scene detection can miss cues and a game or mod crash can end a replay. See [how it works](architecture.md#live-mission-replay). The optional FasterMP player selection sends a single timed controller press for the selected free-roam launch. Leave it off to make the selection yourself.
 
 Only attach a dedicated game folder. The read-only viewer lists visible files and permits previews of supported formats. Another process on the same Mac with a live viewer URL could request supported files from that folder. Keep viewer URLs private. Archive inspection reads header data and leaves protected contents packed.
 

@@ -1,15 +1,15 @@
-# Building Ethanol Integrated 2.4.3
+# Building Ethanol Integrated 2.4.4
 
 The [Quick Resume implementation notes](../EngineFix/README.md) describe the launcher and renderer changes. The engine archive already includes both GPU modules.
 
-For normal use, download [Ethanol-Mac.zip](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.3/Ethanol-Mac.zip) and follow [Setup](setup.md). The following steps are for developers.
+For normal use, download [Ethanol-Mac.zip](https://github.com/leonardstalmach-eng/Ethanol/releases/download/v2.4.4/Ethanol-Mac.zip) and follow [Setup](setup.md). The following steps are for developers.
 
 ## Build the launcher
 
 Use Apple silicon, macOS 14 or newer and Xcode Command Line Tools with a recent Swift compiler. For Python packaging use Python 3.14 or Python 3.9+ with `zstd` installed. A game, Wine profile and Apple toolkit are unnecessary for the offline checks.
 
 ```bash
-git clone --branch v2.4.3 --depth 1 https://github.com/leonardstalmach-eng/Ethanol.git
+git clone --branch v2.4.4 --depth 1 https://github.com/leonardstalmach-eng/Ethanol.git
 cd Ethanol
 ./build.sh
 ./check.sh "build/Ethanol Integrated.app"
@@ -17,7 +17,11 @@ cd Ethanol
 
 The build uses a fresh directory, compiles the Swift client, includes the local scripts, and assembles an ad hoc signed app. The script refuses to replace an existing app. Pass a new directory as the first argument for another build.
 
-The default launcher build reads the precompiled engine components from the matching GitHub release. The [importer](../prepare_components.py) accepts only the files in [the inventory](../engine-inventory.txt) and checks each imported file against its [SHA-256 digest](../component-sha256.txt). It never executes the downloaded launcher. Set `ETHANOL_MAC_ZIP` to an existing 2.4.3 ZIP to use it offline. The separate [Python packaging step](python-runtime.md) supports `ETHANOL_PYTHON_ARCHIVE` for offline builds.
+The default launcher build reads the precompiled engine components from the matching GitHub release. The [importer](../prepare_components.py) accepts only the files in [the inventory](../engine-inventory.txt) and checks each imported file against its [SHA-256 digest](../component-sha256.txt). It never executes the downloaded launcher. Set `ETHANOL_MAC_ZIP` to an existing 2.4.4 ZIP to use it offline. The separate [Python packaging step](python-runtime.md) supports `ETHANOL_PYTHON_ARCHIVE` for offline builds.
+
+## Replay plug-ins
+
+[prepare_replay.py](../prepare_replay.py) reads two SHA-256 pinned plug-ins from the same 2.4.4 release ZIP, or uses exact local builds in `Replay/`. For a fully offline build set both `ETHANOL_MAC_ZIP` and `ETHANOL_REPLAY_ZIP` to the complete 2.4.4 archive and supply the Python archive above. If building modified plug-ins, follow the [rebuild guide](../HelperSource/replay/README.md) and review and update both the build pins and the runtime pins in `opening.py`. The catalog and plug-in sources are included in this tag. The engine is unchanged from 2.4.3.
 
 ## Source for the bundled renderer and helpers
 

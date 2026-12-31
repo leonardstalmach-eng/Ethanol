@@ -284,6 +284,7 @@ final class StudioWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKSc
         backend.stop()
     }
 
+    func returnForMission() { launcher() }
     @objc private func launcher() { window.close() }
 
     func windowWillClose(_ notification: Notification) {
@@ -385,6 +386,9 @@ final class StudioWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKSc
               let dict = message.body as? [String: Any], let action = dict["action"] as? String else { return }
         switch action {
         case "launcher": launcher()
+        case "openingMission":
+            guard !filePlayerTest else { return }
+            DispatchQueue.main.async { (NSApp.delegate as? AppDelegate)?.openMissions() }
         case "dragWindow":
             if let event = NSApp.currentEvent { window.performDrag(with: event) }
         case "zoomWindow": window.performZoom(nil)
@@ -456,6 +460,8 @@ final class StudioWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKSc
         let fileMenuItem = NSMenuItem()
         let fileMenu = NSMenu(title: "File")
         fileMenu.addItem(withTitle: "Back to Launcher", action: #selector(launcher), keyEquivalent: "1")
+        let replay = fileMenu.addItem(withTitle: "Missions…", action: #selector(AppDelegate.openMissions), keyEquivalent: "7")
+        replay.target = NSApp.delegate
         fileMenu.addItem(withTitle: "Show Game Folder in Finder", action: #selector(showGameFolder), keyEquivalent: "o")
         fileMenu.addItem(.separator())
         fileMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")

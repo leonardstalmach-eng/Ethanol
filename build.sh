@@ -17,11 +17,15 @@ mkdir "$app"
 res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res/rpf9-studio/rpf9/ui" "$res/licenses"
 bin="$app/Contents/MacOS/Ethanol"
-xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 Sources/*.swift \
+xcrun swiftc -j 4 -O -swift-version 5 -target arm64-apple-macos14.0 Sources/*.swift \
     -framework AppKit -framework SwiftUI -framework AVFoundation \
     -framework AVKit -framework CoreVideo -framework WebKit -o "$bin"
-cp lists.json presets.json community.py install_online.py install_faster.py faster.py runtime_setup.py "$res/"
+cp lists.json presets.json community.py install_online.py install_faster.py faster.py opening.py runtime_setup.py "$res/"
 python3 -IB prepare_components.py "$res/Engine" "$work"
+python3 -IB prepare_replay.py "$work"
+cp Replay/missions_catalog.json "$res/"
+mkdir "$res/Replay"
+cp Replay/{EthanolReplay.asi,LICENSE,NOTICE.md,EthanolCamera.asi} "$res/Replay/"
 cp viewer/rpf9/{portable,disk_inventory}.py "$res/rpf9-studio/rpf9/"
 cp viewer/rpf9/ui/portable.html "$res/rpf9-studio/rpf9/ui/"
 cp LICENSE THIRD_PARTY.md "$res/"

@@ -31,7 +31,7 @@ class FasterSessions(unittest.TestCase):
             ETHANOL_SCARLETT_EXE=str(self.exe),ETHANOL_MENU='UNSAFE',LARP_MODS_DIR='UNSAFE',
             VIMP_NAME='UNSAFE',VIMP_SERVER='UNSAFE',SIXM_LAUNCH_JOIN='UNSAFE')
         self.opts=argparse.Namespace(target=self.good,session=str(uuid.uuid4()),size='1280x720',
-            scale='0.67',metalfx=True,borderless=False,check=False)
+            scale='0.67',metalfx=True,borderless=False,check=False,select_player=False)
         self.payload={'sixm.dll':b'stub','sixm_host.dll':b'host'}
 
     def test_strict_address(self):
@@ -65,7 +65,8 @@ class FasterSessions(unittest.TestCase):
         self.assertEqual(self.req.read_bytes(),b'leave in place')
 
     def test_no_story_or_other_multiplayer_input(self):
-        for target in [None,self.good]:
+        for target,select in [(None,False),(self.good,False),(self.good.split()[0]+b' '+b'a'*64+b' free',True)]:
+            self.opts.select_player=select
             self.opts.target=target
             self.opts.session=str(uuid.uuid4())
             def inspect(cmd,env,**kwargs):
@@ -76,11 +77,18 @@ class FasterSessions(unittest.TestCase):
                 self.assertNotIn('VIMP_NAME',env)
                 self.assertNotIn('VIMP_SERVER',env)
                 self.assertEqual(env['GTA6_FREE_PREFIX'],str(self.prefix))
+                self.assertEqual(env['ETHANOL_TLS'],'0')
+                self.assertEqual(env['LARP_MODS_DIR_ONLY'],'1')
                 self.assertEqual(env['FASTERMP_NO_ANALYTICS'],'1')
                 self.assertEqual(set(x.name for x in (kwargs['cwd']/'mods').iterdir()),set(self.payload))
                 self.assertTrue((self.prefs/'no-update.txt').is_file())
                 self.assertEqual(self.req.exists(),bool(target))
                 self.assertEqual('SIXM_LAUNCH_JOIN' in env,bool(target))
+                self.assertEqual('LARP_INPUT_SCRIPT' in env,select)
+                if select:
+                    fixture=kwargs['cwd']/'player.txt'
+                    self.assertEqual(fixture.read_bytes(),b'f430 press A 275\n')
+                    self.assertEqual(env['LARP_INPUT_SCRIPT'],'Z:'+str(fixture).replace('/',chr(92)))
                 if target:
                     self.assertNotIn(target.decode().split()[0],' '.join(cmd))
                     self.req.unlink()
@@ -88,6 +96,16 @@ class FasterSessions(unittest.TestCase):
             with patch.object(faster.install_faster,'verified',return_value=self.payload),patch.object(faster.subprocess,'run',side_effect=inspect):
                 self.assertEqual(faster.session(self.root,self.opts,self.parent,self.root/'Engine'),0)
             self.assertFalse(self.req.exists())
+
+    def test_profile_selection_needs_free_roam(self):
+        for target in [None, self.good.rsplit(b' ',1)[0]+b' story', self.good.rsplit(b' ',1)[0]+b' any']:
+            self.opts.target=target
+            self.opts.session=str(uuid.uuid4())
+            self.opts.select_player=True
+            with patch.object(faster.install_faster,'verified',return_value=self.payload),patch.object(faster.subprocess,'run') as run:
+                with self.assertRaises(ValueError):
+                    faster.session(self.root,self.opts,self.parent,self.root/'Engine')
+                run.assert_not_called()
 
     def test_extra_plugin_or_bad_session_fails_closed(self):
         with patch.object(faster.install_faster,'verified',return_value={**self.payload,'extra.asi':b'no'}),patch.object(faster.subprocess,'run') as run:

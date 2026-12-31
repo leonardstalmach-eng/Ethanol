@@ -9,9 +9,10 @@ import sys
 ENGINE_FILES = Path(__file__).with_name("engine-inventory.txt").read_text().splitlines()
 CLIENT = {
     *("Contents/Resources/Engine/" + name for name in ENGINE_FILES),
-    "Contents/Resources/faster.py", "Contents/Resources/install_faster.py",
+    "Contents/Resources/opening.py", "Contents/Resources/faster.py", "Contents/Resources/install_faster.py",
     "Contents/Info.plist", "Contents/_CodeSignature/CodeResources", "Contents/MacOS/Ethanol",
     *("Contents/Resources/" + name for name in (
+        "missions_catalog.json", "Replay/LICENSE", "Replay/NOTICE.md", "Replay/EthanolReplay.asi", "Replay/EthanolCamera.asi",
         "AppIcon.icns", "LICENSE", "THIRD_PARTY.md", "presets.json", "lists.json",
         "community.py", "install_online.py", "runtime_setup.py",
         "licenses/VICEHOOK_LICENSE", "licenses/LICENSE-nativedb",

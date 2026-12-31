@@ -106,7 +106,9 @@ def session(root, args, parent, layer):
         GTA6_FREE_PREFIX=str(prefix), GTA6_FREE_WINE_DIR=str(runtime/'free-wine'),
         GTA6_M5_STATE=str(root), GTA6_M5_LOGS=str(folder/'logs'), LARP_MAC_DATA=str(data),
         LARP_MAC_CACHE=str(root/'shader-cache'), ETHANOL_ONLINE_SESSION=args.session,
-        FASTERMP_NO_ANALYTICS='1')
+        # Use the stock VODKA thread-local storage thunks for the FasterMP host.
+        # This setting only applies to this Online child, never to Story.
+        ETHANOL_TLS='0', LARP_MODS_DIR_ONLY='1', FASTERMP_NO_ANALYTICS='1')
     cmd=['/bin/bash',str(layer/'run_with_eb_shim.sh'),'--ethanol','--lit','--smooth','--no-hud',
         '--sun-pack','--borderless' if args.borderless else '--windowed','--res',args.size,
         '--fps','30','--no-fg','--online-faster']
@@ -117,6 +119,15 @@ def session(root, args, parent, layer):
     if args.check:
         cmd+=['--print-env']
     cmd.append(str(game))
+    if args.select_player:
+        if not args.target or not destination(args.target).endswith(b' free\n'):
+            raise ValueError('Player selection needs an explicit free-roam destination.')
+        # One gamepad event in this engine instance only. The profile prompt
+        # renders at ~frame 250 on this Mac. Avoid wall-clock or repeated input.
+        fixture=folder/'player.txt'
+        with fixture.open('x',encoding='ascii') as f:
+            f.write('f430 press A 275\n')
+        env['LARP_INPUT_SCRIPT']='Z:'+str(fixture).replace('/',chr(92))
     with one_launch(prefs, args.target, env):
         return subprocess.run(cmd,env=env,cwd=folder,stdin=subprocess.DEVNULL).returncode
 
@@ -128,6 +139,7 @@ def main():
     parser.add_argument('--scale',choices=['1','0.67','0.58','0.50'],default='0.67')
     for flag in ['--metalfx','--borderless','--check']:
         parser.add_argument(flag,action='store_true')
+    parser.add_argument('--select-player',action='store_true')
     parser.add_argument('--join-stdin',action='store_true')
     args=parser.parse_args()
     args.target = sys.stdin.buffer.read(513) if args.join_stdin else None

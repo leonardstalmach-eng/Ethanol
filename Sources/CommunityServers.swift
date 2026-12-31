@@ -216,6 +216,7 @@ final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
         host.sizingOptions = []
         w.contentView = host
         window = w
+        fasterClient.onlineWindow = w
         w.center()
         w.makeKeyAndOrderFront(nil)
         if directoryTest {
@@ -264,6 +265,7 @@ final class CommunityServers: NSObject, ObservableObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         cancelDirectory()
         fasterClient.dismissDirectory()
+        fasterClient.onlineWindow = nil
         window = nil
     }
 

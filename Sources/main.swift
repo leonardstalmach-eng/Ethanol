@@ -10,7 +10,7 @@ import SwiftUI
 final class Host<V: View>: NSHostingView<V> { override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true } }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
-    let game = Game(), choices = Choices(), matrix = Matrix()
+    let game = Game(live: !filePlayerTest), choices = Choices(), matrix = Matrix()
     var window: NSWindow!
     private(set) lazy var over = MenuPanel(game: game, choices: choices)
     private lazy var fpsPanel = FPSPanel(game: game, choices: choices)
@@ -67,6 +67,100 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         matrix.visible = false
     }
 
+    private var picking = false
+    @MainActor func presentLivePicker(_ active: ReplayMonitor, automatic: Bool) {
+        guard !picking, NSApp.modalWindow == nil, game.liveReplay === active else { return }
+        let renderer = game.rendererLog.flatMap { OnlinePresentation.owner(of: $0) }
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        if automatic && !NSApp.isActive && (renderer == nil || front != renderer) {
+            active.didPresent() // Leave a notice rather than pulling focus from another app.
+            return
+        }
+        active.didPresent()
+        picking = true
+        defer { picking = false }
+        NSApp.activate(ignoringOtherApps: true)
+        let session = active.id
+        let check = Timer(timeInterval: 0.5, repeats: true) { @MainActor [weak self] _ in
+            guard let self, self.picking, NSApp.modalWindow != nil else { return }
+            if self.game.liveReplay?.id != session { NSApp.abortModal() }
+        }
+        RunLoop.main.add(check, forMode: .common)
+        let result = ReplayPicker.choose(current: active.selection)
+        check.invalidate()
+        active.didPresent()
+        guard game.liveReplay === active else { return }
+        if let result, !game.switchTo(result, from: active) {
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t switch missions"
+            alert.informativeText = "Your game is still open. Wait for the current load to finish, then choose Missions again."
+            alert.runModal()
+            return
+        }
+        if let pid = renderer, let log = game.rendererLog, OnlinePresentation.owner(of: log) == pid,
+           let target = NSRunningApplication(processIdentifier: pid) {
+            target.unhide()
+            target.activate(options: [])
+        }
+    }
+
+    @objc func openMissions() {
+        MainActor.assumeIsolated {
+            guard Portable.enabled, !filePlayerTest, !picking, NSApp.modalWindow == nil else { return }
+            if let active = game.liveReplay { presentLivePicker(active, automatic: false); return }
+            game.look()
+            guard !game.busy else {
+                let alert = NSAlert()
+                alert.messageText = "A game is running"
+                alert.informativeText = game.openingRun && game.replayNotice != nil
+                    ? "The checkpoint is still loading. Missions becomes available when the game confirms it."
+                    : "Quit this session to start an isolated replay. You can then switch between replays without closing the game."
+                alert.runModal()
+                return
+            }
+            guard Portable.ready else { openSetup(); return }
+            guard let selection = ReplayPicker.choose() else { return }
+            game.look()
+            guard !game.busy else { return }
+            if selection == "opening" { startPrologue(); return }
+            guard Game.hasReplaySave else {
+                let alert = NSAlert()
+                alert.messageText = "Replay needs a Story save"
+                alert.informativeText = "Play Story until you have a free-roam save. You can also choose Fresh prologue to start the opening without a save."
+                alert.runModal()
+                return
+            }
+            files?.returnForMission()
+            window.makeKeyAndOrderFront(nil)
+            game.start(choices.options, opening: true, checkpoint: selection)
+        }
+    }
+
+    @objc func openPrologue() {
+        guard Portable.enabled, !filePlayerTest else { return }
+        game.look()
+        let dialog = NSAlert()
+        if game.busy {
+            dialog.messageText = "A game is already running"
+            dialog.informativeText = "Finish your current session before starting the prologue. Ethanol will leave your game open."
+            dialog.runModal()
+            return
+        }
+        dialog.messageText = "Play the opening mission?"
+        dialog.informativeText = "Start the prologue in the game engine. Select your player if prompted. The game continues after the cinematic. Quit when you’re done. Each replay uses separate saves, with Story mods and Online disabled."
+        dialog.addButton(withTitle: "Play prologue")
+        dialog.addButton(withTitle: "Cancel")
+        guard dialog.runModal() == .alertFirstButtonReturn else { return }
+        startPrologue()
+    }
+    private func startPrologue() {
+        guard !game.busy, Portable.enabled, !filePlayerTest else { return }
+        files?.returnForMission()
+        window.makeKeyAndOrderFront(nil)
+        if !Portable.ready { openSetup(); return }
+        game.start(choices.options, opening: true)
+    }
+
     @objc func suspendStory() { game.toggleSuspend() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -79,6 +173,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard game.phase == .running, !game.communityRun else { return nil }
         let menu = NSMenu()
         menu.autoenablesItems = false
+        if game.openingRun {
+            guard game.liveReplay != nil else { return nil }
+            let change = menu.addItem(withTitle: "Switch mission…", action: #selector(openMissions), keyEquivalent: "")
+            change.target = self
+            return menu
+        }
         let item = menu.addItem(withTitle: game.suspended ? "Resume Story" : "Suspend Story",
                                 action: #selector(suspendStory), keyEquivalent: "")
         item.target = self
@@ -131,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         ends = game.$phase.sink { [weak self] _ in DispatchQueue.main.async { if let self, self.quitAfterGame && !self.game.busy { NSApp.reply(toApplicationShouldTerminate: true); return }
             if let self, self.files == nil, !self.game.busy, !self.window.isVisible, !self.window.isMiniaturized, !self.setup.presented { NSApp.terminate(nil) } } }
         window = NSWindow(contentRect: NSRect(origin: .zero, size: Main.size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.title = "Ethanol Integrated · 2.4.3 (preview)"
+        window.title = "Ethanol Integrated · 2.4.4 (preview)"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -149,7 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
              (!Portable.ready && !testing && !CommandLine.arguments.contains("--directory-test") &&
               !CommandLine.arguments.contains("--faster-picture") && !CommandLine.arguments.contains("--faster-directory-test") && !CommandLine.arguments.contains("--faster") && !CommandLine.arguments.contains("--files") && !CommandLine.arguments.contains("--online") &&
               !UserDefaults.standard.bool(forKey: "dismissedWelcome")))
-        if testing {
+        if filePlayerTest {
             window.ignoresMouseEvents = true
             window.alphaValue = 0.02
             window.orderBack(nil)
@@ -160,11 +260,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if welcome { MainActor.assumeIsolated { setup.show(white: choices.white, resume: true) } }
         if CommandLine.arguments.contains("--online") || CommandLine.arguments.contains("--directory-test") { openOnline() }
         if CommandLine.arguments.contains("--faster-picture") || CommandLine.arguments.contains("--faster-directory-test") || CommandLine.arguments.contains("--faster") { openFaster() }
+        if CommandLine.arguments.contains("--play-prologue") && !filePlayerTest { startPrologue(); return }
         if testing || CommandLine.arguments.contains("--files") {
             openFiles()
         }
     }
-    func applicationDidBecomeActive(_ n: Notification) { matrix.visible = window?.occlusionState.contains(.visible) == true; if !game.busy { game.refreshSetup(); game.look(); choices.reload(); choices.store.reload() } }
+    func applicationDidBecomeActive(_ n: Notification) { matrix.visible = window?.occlusionState.contains(.visible) == true; if !filePlayerTest && !game.busy { game.refreshSetup(); game.look(); choices.reload(); choices.store.reload() } }
     // A window can still be partly visible behind the game. Keep readings live,
     // but spend animation frames only when the launcher is in the foreground.
     func applicationDidResignActive(_ n: Notification) { matrix.visible = false }
@@ -184,7 +285,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: paragraph
         ]))
-        NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: "2.4.3 (preview)", .credits: credits])
+        NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: "2.4.4 (preview)", .credits: credits])
     }
 
     private func menu() {
@@ -195,7 +296,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             i.submenu = m; bar.addItem(i)
         }
         add("Ethanol", [("About Ethanol", #selector(showAbout), ""), ("Hide Ethanol", #selector(NSApplication.hide(_:)), "h"), ("Quit Ethanol", #selector(NSApplication.terminate(_:)), "q")])
-        add("File", [("Game Files", #selector(openFiles), "2"), ("Online", #selector(openOnline), "3"), ("FasterMP…", #selector(openFaster), "5")] + (Portable.enabled ? [("Setup…", #selector(openSetup), ",")] : []))
+        add("File", [("Game Files", #selector(openFiles), "2"), ("Missions…", #selector(openMissions), "7"), ("Play Prologue…", #selector(openPrologue), "6"), ("Online", #selector(openOnline), "3"), ("FasterMP…", #selector(openFaster), "5")] + (Portable.enabled ? [("Setup…", #selector(openSetup), ",")] : []))
+        add("Edit", [("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
+                     ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
         add("Window", [("Show game", #selector(showGame), "1"), ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), ("Close", #selector(NSWindow.performClose(_:)), "w")])
         if let windowMenu = bar.items.last?.submenu {
             let pause = NSMenuItem(title: "Suspend or Resume Story", action: #selector(suspendStory), keyEquivalent: "r")
@@ -208,6 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 }
 
 let args = CommandLine.arguments
+let filePlayerTest = args.contains("--files-smoke-test")
 if args.count == 3, args[1] == "--icon" { MainActor.assumeIsolated { Pictures.icon(args[2]) }; exit(0) }
 if args.count == 3, args[1] == "--pictures" { MainActor.assumeIsolated { Pictures.all(args[2]) }; exit(0) }
 if args.count == 2, args[1] == "--check" { exit(Checks.run()) }
@@ -229,5 +333,5 @@ if Portable.enabled {
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.regular)
+app.setActivationPolicy(filePlayerTest ? .accessory : .regular)
 app.run()

@@ -16,6 +16,72 @@ enum Checks {
         try? fm.createDirectory(at: Places.settings.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? ini.write(to: Places.settings, atomically: true, encoding: .utf8)
 
+        if let file = Bundle.main.url(forResource: "missions_catalog", withExtension: "json"),
+           let contents = try? Data(contentsOf: file), let catalog = try? JSONDecoder().decode(ReplayCatalog.self, from: contents) {
+            let entries = catalog.library
+            let points = entries.flatMap(\.points)
+            check(entries.count == 113 && Set(points.map(\.key)).count == 1490, "Replay catalog loads only supported checkpoints")
+            check(points.filter(\.cue).count == 139, "Replay separates scene cues from unlabeled checkpoints")
+        } else { check(false, "Missing replay catalog") }
+        let pick = "72E73A29:33824F3B"
+        let replay = ReplayMonitor(selection: pick+":scene", root: dir)!
+        let shot = dir.appendingPathComponent("Runs/\(replay.id)/mods/ViceHook.log")
+        try? fm.createDirectory(at: shot.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let prefix = "Ethanol camera scripted\r\nEthanol camera gameplay\r\n[DearDiary] confirmed restored checkpoint active: script=ABCDEF99 tid=1 cp=33824F3B (CP #2)\r\n"
+        try? Data(prefix.utf8).write(to: shot)
+        replay.poll()
+        check(!replay.finished && !replay.notice.contains("Checkpoint active"), "Replay waits for exact mission")
+        let confirmation = "[DearDiary] confirmed restored checkpoint active: script=72E73A29 tid=54 cp=33824F3B (CP #2)\r\n"
+        let body = prefix + confirmation + "Ethanol camera transition\r\nEthanol camera gameplay\r\n"
+        try? Data(body.utf8).write(to: shot)
+        replay.poll()
+        check(!replay.finished && replay.notice.contains("Checkpoint active"), "Loading fades cannot end the scene")
+        let next = body + "Ethanol camera scripted\r\nEthanol camera transition\r\nEthanol camera gameplay\r\n"
+        try? Data(next.utf8).write(to: shot)
+        replay.poll()
+        check(replay.finished, "Offer the next scene after the camera returns to gameplay")
+        let liveFolder = shot.deletingLastPathComponent().appendingPathComponent("Kerosene/save_diary")
+        try? fm.createDirectory(at: liveFolder, withIntermediateDirectories: true)
+        replay.accept("[DearDiary] Ethanol live: ready")
+        check(replay.wantsPicker && replay.available, "Scene end offers another selection without closing the game")
+        replay.didPresent()
+        check(!replay.request("../bad"), "Only named session requests are allowed")
+        let sameID = replay.id
+        check(replay.request("2E193303:4D6BCC60") && !replay.request(pick), "Only one switch at a time")
+        let message = (try? String(contentsOf: liveFolder.appendingPathComponent("ethanol.request"),encoding:.utf8)) ?? ""
+        let token = String(message.prefix(8))
+        check(message.count == 26 && message.hasSuffix(":2E193303:4D6BCC60"), "Atomic switch contains only the catalog pair and request number")
+        replay.accept(confirmation)
+        replay.accept("Ethanol camera scripted")
+        check(replay.notice.contains("Move briefly") && !replay.wantsPicker, "Show the idle input hint during a switch")
+        replay.accept("Ethanol camera gameplay")
+        check(replay.notice.contains("stable gameplay") && replay.changing, "Returning to free roam does not finish a switch")
+        replay.accept("[DearDiary] Ethanol live: arming bad 2E193303 4D6BCC60")
+        check(replay.changing && !replay.available && replay.selection == pick+":scene", "Previous log lines cannot satisfy a new switch")
+        replay.accept("[DearDiary] Ethanol live: arming \(token) 2E193303 4D6BCC60")
+        replay.accept("[DearDiary] confirmed restored checkpoint active: script=2E193303 tid=113 cp=4D6BCC60 (CP #4)")
+        check(replay.id == sameID && replay.available && !replay.finished && replay.selection == "2E193303:4D6BCC60", "Confirmed another mission in one session")
+        replay.accept("Ethanol picker requested")
+        check(replay.wantsPicker, "Focused game shortcut can request the live picker")
+        replay.didPresent()
+        check(replay.request(pick), "Can return to a previous mission")
+        let newToken = (try? String(contentsOf: liveFolder.appendingPathComponent("ethanol.request"),encoding:.utf8)) ?? ""
+        replay.accept("[DearDiary] Ethanol live: refused \(newToken.prefix(8))")
+        check(replay.available && !replay.changing, "Refusal leaves selection available")
+        let skipped = ReplayMonitor(selection: pick+":scene", root: dir)!
+        skipped.accept(confirmation)
+        skipped.accept("[DearDiary] auto-recorded mission checkpoint: script=72E73A29 tid=54 cp=7BF09C68 ord=3")
+        skipped.accept("Ethanol camera scripted")
+        skipped.accept("Ethanol camera gameplay")
+        check(!skipped.finished, "Later checkpoints cannot end a replay that missed the requested scene")
+        let unconfirmed = ReplayMonitor(selection: pick, root: dir)!
+        unconfirmed.accept("[DearDiary] native replay: session of 72E73A29 over")
+        check(unconfirmed.notice.contains("could not start"), "An unconfirmed mission never reports success")
+        let full = ReplayMonitor(selection: pick, root: dir)!
+        for line in next.components(separatedBy: "\r\n") { full.accept(line) }
+        check(!full.finished && full.notice.contains("Mission active"), "Full missions continue after camera changes")
+        check(ReplayMonitor(selection: "../"+pick, root: dir) == nil, "No custom paths in mission request")
+
         let s = PresetStore(), c = Choices(store: s, defaults: d)
         check(c.showFPS, "Ethanol FPS is on by default")
         check(StoryHold.allowed(online: false, local: true, live: true, compiling: false, age: 3), "Recent, running Story can pause")
@@ -71,6 +137,12 @@ enum Checks {
             let entries = try? FasterDirectory.parse(Data(bad.utf8))
             check(entries?.contains(where: { $0.joinable }) != true, "FasterMP cannot join unsafe or incomplete directory entries")
         }
+        check(Game.fasterBoot("host: title verified", elapsed: 3) == .waiting &&
+              Game.fasterBoot("", elapsed: 16) == .failed &&
+              Game.fasterBoot("host: not installed", elapsed: 0) == .failed &&
+              Game.fasterBoot("host: installed", elapsed: 30) == .installed &&
+              Game.fasterBoot("existing mod API v4 runner", elapsed: 30) == .installed,
+              "FasterMP stops a missing host before offline Story startup")
         check(Game.fasterState("host: title verified") == "FasterMP · Waiting for game" &&
               Game.fasterState("host: installed").contains("F8") &&
               Game.fasterState("host: not installed").contains("unavailable"), "FasterMP launch status follows the host, never renderer FPS")

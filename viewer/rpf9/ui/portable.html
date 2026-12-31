@@ -90,6 +90,7 @@ video,audio{width:100%}
     <kbd>⌘F</kbd>
   </div>
   <span class="label">● &nbsp;Read only</span>
+  <button id="openingMission" class="switch" title="Choose a mission or scene (⌘7)" hidden>Missions</button>
   <button id="returnLauncher">← &nbsp;Launcher</button>
 </header>
 <main>
@@ -112,6 +113,8 @@ video,audio{width:100%}
 const $ = id => document.getElementById(id);
 const host = window.webkit?.messageHandlers?.nativeHost;
 document.documentElement.classList.toggle("light", window.ethanolAppearance === "light");
+$("openingMission").hidden = !host;
+$("openingMission").onclick = () => host?.postMessage({action:"openingMission"});
 $("returnLauncher").hidden = !host;
 $("returnLauncher").onclick = () => host?.postMessage({action:"launcher"});
 $("bar").onmousedown = e => {
