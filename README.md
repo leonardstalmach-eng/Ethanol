@@ -1,14 +1,16 @@
 # Ethanol for Mac
 
-## Ethanol Integrated 2.4.3 · New Mac preview
+## Ethanol Integrated 2.4.4 · Live mission switching
 
-[**Download the integrated Mac app**](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.3) · [Setup and controls](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.3/docs/setup.md) · [Source and credits](https://github.com/leonardstalmach-eng/Ethanol/tree/v2.4.3)
+[**Download the integrated Mac app**](https://github.com/leonardstalmach-eng/Ethanol/releases/tag/v2.4.4) · [Setup and controls](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.4/docs/setup.md) · [Source and credits](https://github.com/leonardstalmach-eng/Ethanol/tree/v2.4.4)
 
 The Apple silicon app includes a modified VODKA 0.9.0 engine, offline file viewer and community server browsers. No separate Vodka installation is needed. For play, bring your own game files, Scarlett executable and Apple Game Porting Toolkit 3.0 image. Setup prepares Wine. The app targets macOS 14+ and requires Rosetta for play.
 
-**2.4.3 fixes a crash when resuming Story.** A test build passed [five consecutive in-city resumes on an M5](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.3/docs/performance.md#story-quick-resume). Before updating, resume any held session, save in game and quit the old app. Quick Resume keeps one Story session in RAM until the game exits.
+**Switch missions without closing the game.** Start with **Missions** (⌘7) and a free-roam Story save. Search for `tested scene` for two examples. Use **Switch** during an active replay, or tick **Choose next after scene**. Switching reloads the replay save and replaces the current replay. Scene cues are experimental. [Replay instructions and limitations](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.4/docs/setup.md#switch-missions-and-cutscenes)
 
-FasterMP browsing works, but the client timed out before joining on the test M5. This preview is ad hoc signed and unnotarized. [Review the limitations](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.3/docs/review.md) before installing.
+**“Ethanol Integrated” Not Opened?** This preview is ad hoc signed and unnotarized. [Verify your download and see Apple’s first-open instructions](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.4/docs/setup.md#if-macos-says-ethanol-integrated-not-opened).
+
+**Quick Resume** is still available in regular Story. Before updating, resume any held session, save in game and quit the old app. [M5 measurements](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.4/docs/performance.md#story-quick-resume) · [Privacy and limitations](https://github.com/leonardstalmach-eng/Ethanol/blob/v2.4.4/docs/review.md)
 
 ## Alternative WinMac 2.5.1 preview
 
